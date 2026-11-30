@@ -1,0 +1,167 @@
+// Family Explorer — missions supplémentaires pour les petits lieux (30 novembre 2026)
+// Faits vérifiés : sites de la Ville d'Antibes, de l'Office de tourisme, de la CASA et base Mérimée (voir recherche/petits-lieux.md).
+
+const Q = (id, types, title, easy, hard, q, choices, explain) => ({ id, kind: 'quiz', types, title, easy, hard, quiz: { q, choices, answer: 0, explain } });
+const ALL = ['treasure', 'detective', 'nature', 'photo', 'challenge', 'imaginary'];
+const PLAY = ['challenge', 'imaginary', 'treasure'];
+const HIST = ['detective', 'treasure', 'imaginary'];
+
+export const SMALL_STEPS = {
+  // ---------- Aires de jeux et squares de quartier ----------
+  cerutti: [
+    { id: 'ce-statues', kind: 'challenge', types: PLAY, title: 'Les statues musicales', coop: true,
+      easy: 'Un adulte chante : quand il s\'arrête, tout le monde se transforme en statue !', hard: 'Statues musicales : à chaque arrêt, imitez un monument d\'Antibes (le phare, le Nomade, le Fort Carré…).' },
+    { id: 'ce-feuilles', kind: 'observe', types: ['nature', 'detective'], title: 'La collection de feuilles',
+      easy: 'Trouve trois feuilles de formes différentes par terre.', hard: 'Trouve trois feuilles différentes et devine de quel arbre vient chacune.',
+      fact: 'Chaque arbre a une forme de feuille bien à lui : c\'est comme une carte d\'identité.' },
+    { id: 'ce-photo', kind: 'photo', types: ['photo', 'imaginary'], title: 'La photo d\'équipe',
+      easy: 'Prenez une photo de toute l\'équipe avec le plus grand jeu du square.', hard: 'Prenez une photo d\'équipe où chacun mime une émotion différente : joie, surprise, peur, fierté.' },
+  ],
+  combes: [
+    { id: 'co-sol', kind: 'challenge', types: PLAY, title: 'Le sol est de la lave !', coop: true,
+      easy: 'Faites le tour de l\'aire de jeux sans toucher le sol pendant 10 secondes !', hard: 'Le sol est de la lave : traversez toute l\'aire de jeux en passant uniquement par les jeux et les bancs.', timer: 60 },
+    { id: 'co-bruits', kind: 'count', types: ['nature', 'detective'], title: 'L\'oreille du renard',
+      easy: 'Fermez les yeux 30 secondes et comptez les bruits différents que vous entendez.', hard: 'Fermez les yeux une minute : combien de bruits naturels et combien de bruits de la ville ?', timer: 30 },
+    { id: 'co-histoire', kind: 'imagine', types: ['imaginary', 'treasure'], title: 'Le château imaginaire',
+      easy: 'Imagine que l\'aire de jeux est un château. Qui y habite ?', hard: 'Invente l\'histoire du château des Combes : son roi, son trésor et son terrible gardien.' },
+  ],
+  fontonne: [
+    { id: 'fo-fontaine', kind: 'quiz', types: HIST, title: 'Un nom qui coule de source',
+      easy: 'Le nom « Fontonne » ressemble à un autre mot de la langue française.', hard: 'Écoute bien le nom du quartier : il cache un mot lié à l\'eau.',
+      quiz: { q: 'À quel mot le nom « Fontonne » fait-il penser ?', choices: ['Fontaine', 'Fantôme', 'Fourmi'], answer: 0,
+        explain: 'Fontonne fait penser à « fontaine » : beaucoup de noms de lieux de Provence rappellent une source ou un point d\'eau.' } },
+    { id: 'fo-relais', kind: 'challenge', types: ['challenge', 'treasure'], title: 'La course relais', coop: true,
+      easy: 'Faites une course relais : chacun court jusqu\'à un arbre et revient taper dans la main du suivant.', hard: 'Course relais en trois façons : en courant, à cloche-pied, puis en marchant comme un crabe.', timer: 90 },
+    { id: 'fo-oiseaux', kind: 'observe', types: ['nature', 'photo'], title: 'Les visiteurs à plumes',
+      easy: 'Cherche un oiseau dans le square : sur un arbre, par terre ou dans le ciel.', hard: 'Observe un oiseau : sa couleur, sa taille, ce qu\'il fait. Est-ce un pigeon, un moineau, une tourterelle ou une pie ?',
+      fact: 'Les moineaux, les tourterelles et les pies vivent toute l\'année dans les squares des villes.' },
+  ],
+  estagnol: [
+    Q('es-tourniere', HIST, 'Le quartier du parc', 'Le parc de l\'Estagnol se trouve dans un quartier d\'Antibes.', 'Le parc est sur le chemin des Plateaux-Fleuris : dans quel quartier ?',
+      'Dans quel quartier d\'Antibes se trouve le parc de l\'Estagnol ?', ['La Tournière', 'Le Cap d\'Antibes', 'Juan-les-Pins'],
+      'Le parc de l\'Estagnol se trouve dans le quartier de la Tournière, chemin des Plateaux-Fleuris.'),
+    Q('es-printemps', ['detective', 'nature'], 'La fête du mois de mai', 'Chaque printemps, le parc organise une grande fête gratuite.', 'Les Printanières d\'Estagnol ont lieu à la même saison chaque année.',
+      'En quel mois ont lieu les Printanières d\'Estagnol ?', ['En mai', 'En décembre', 'En août'],
+      'Les Printanières d\'Estagnol ont lieu en mai : animations gratuites pour petits et grands, parfois avec des chevaux.'),
+    { id: 'es-cabane', kind: 'imagine', types: ['imaginary', 'nature'], title: 'La cabane du parc',
+      easy: 'Choisis un arbre du parc : quel petit animal pourrait y construire sa maison ?', hard: 'Dessine dans ta tête la cabane idéale pour l\'équipe dans cet arbre : entrée secrète, guetteur, réserve de goûter…' },
+  ],
+  semboules: [
+    Q('se-douglas', ['detective', 'nature'], 'Le bois de l\'amphithéâtre', 'L\'amphithéâtre du parc est construit en bois.', 'Le bois de l\'amphithéâtre vient d\'un arbre cultivé en France.',
+      'En quel bois est construit l\'amphithéâtre des Semboules ?', ['En sapin Douglas français', 'En chocolat', 'En bambou géant'],
+      'L\'amphithéâtre de 250 places est en sapin Douglas, un bois produit en France. Sa scène mesure 11 m de diamètre.'),
+    { id: 'se-scene', kind: 'challenge', types: ['challenge', 'imaginary'], title: 'Sur la grande scène', coop: true,
+      easy: 'Montez sur la scène de l\'amphithéâtre et faites une révérence au public imaginaire !', hard: 'Préparez un spectacle d\'une minute sur la scène : une chanson, une blague ou un tour de magie. Les autres applaudissent depuis les gradins.', timer: 60 },
+  ],
+  bouillides: [
+    Q('bo-16km', HIST, 'La longueur de l\'aqueduc', 'L\'aqueduc romain de la Bouillide traversait plusieurs villes.', 'L\'aqueduc passait par quatre communes d\'aujourd\'hui pour arriver à Antibes.',
+      'Combien mesurait environ l\'aqueduc romain de la Bouillide ?', ['Environ 16 km', 'Environ 16 m', 'Environ 1 600 km'],
+      'L\'aqueduc mesurait environ 16 km et traversait Valbonne, Biot, Vallauris et Antibes. Il date de la fin du Ier siècle après J.-C.'),
+    Q('bo-pente', ['detective', 'challenge'], 'Le secret des Romains', 'Les Romains n\'avaient pas de pompe électrique pour faire avancer l\'eau.', 'Comment l\'eau pouvait-elle couler sur 16 km sans moteur ?',
+      'Comment l\'eau avançait-elle dans l\'aqueduc ?', ['Grâce à une pente très douce, du début à la fin', 'Grâce à des esclaves qui soufflaient', 'Grâce au vent'],
+      'L\'aqueduc descendait très légèrement tout du long : l\'eau coulait toute seule, simplement grâce à la pente.'),
+    { id: 'bo-bateau', kind: 'challenge', types: ['challenge', 'nature'], title: 'La course des bateaux-feuilles', wx: ['sun', 'cloud'],
+      easy: 'Avec un adulte, posez chacun une feuille sur le ruisseau : laquelle va le plus vite ?', hard: 'Fabriquez un bateau avec une feuille et une brindille, et faites la course sur le ruisseau (sans entrer dans l\'eau).' },
+  ],
+  // ---------- Places et squares du centre ----------
+  martyrs: [
+    Q('mr-1944', HIST, 'La libération d\'Antibes', 'Les résistants ont aidé à libérer la France pendant la Seconde Guerre mondiale.', 'Antibes a été libérée quelques jours après le débarquement de Provence.',
+      'Quand Antibes a-t-elle été libérée ?', ['Le 24 août 1944', 'Le 14 juillet 1789', 'Le 1er janvier 2000'],
+      'Antibes a été libérée le 24 août 1944, dix jours après le débarquement des Alliés en Provence.'),
+    { id: 'mr-dates', kind: 'observe', types: ['detective', 'treasure'], title: 'Les dates du monument',
+      easy: 'Trouve le monument de la place et cherche les années gravées dessus.', hard: 'Lis les dates gravées sur le monument : combien d\'années la guerre a-t-elle duré ?',
+      fact: 'Le monument est dédié à la Résistance et à ses martyrs, et porte les années 1940-1945.' },
+  ],
+  'de-gaulle': [
+    { id: 'dg-fontaine', kind: 'observe', types: ['detective', 'photo', 'nature'], title: 'La fontaine de la place',
+      easy: 'Trouve la fontaine de la place. D\'où sort l\'eau ?', hard: 'Observe la fontaine : combien de jets d\'eau ? Est-ce que l\'eau retombe toujours au même endroit ?' },
+    Q('dg-lien', ['detective', 'treasure'], 'Entre deux villes', 'Cette place est un grand carrefour du centre d\'Antibes.', 'La place relie la ville moderne à une partie très ancienne d\'Antibes.',
+      'Quel quartier commence tout près de la place du Général-de-Gaulle ?', ['Le Vieil Antibes', 'Le Cap d\'Antibes', 'Sophia Antipolis'],
+      'La place est un carrefour entre la ville moderne et le Vieil Antibes, tout proche.'),
+  ],
+  albert1: [
+    { id: 'al-carte', kind: 'imagine', types: ['imaginary', 'treasure'], title: 'La carte du belvédère',
+      easy: 'Regarde la mer depuis le square : imagine une île au trésor au loin. Comment s\'appelle-t-elle ?', hard: 'Dessine dans ta tête la carte de tout ce que tu vois d\'ici : vieille ville, Cap, mer. Où cacherais-tu un trésor ?' },
+    { id: 'al-bateaux', kind: 'count', types: ['detective', 'challenge'], title: 'Les bateaux au large',
+      easy: 'Compte les bateaux que tu vois sur la mer.', hard: 'Compte les bateaux à voile et les bateaux à moteur séparément. Lesquels sont les plus nombreux ?' },
+  ],
+  ponteil: [
+    { id: 'pt-sentinelle', kind: 'observe', types: ['detective', 'imaginary'], title: 'Les remparts en vue',
+      easy: 'Depuis la plage, retrouve les remparts de la vieille ville.', hard: 'Repère les remparts et le château Grimaldi au loin. De quel côté est le Cap d\'Antibes ?',
+      fact: 'La plage du Ponteil s\'étend entre le Vieil Antibes et le Cap d\'Antibes, au pied de la promenade de l\'Amiral-de-Grasse.' },
+    { id: 'pt-ricochet', kind: 'challenge', types: ['challenge', 'nature'], title: 'Les ricochets', wx: ['sun', 'cloud'], dry: true,
+      easy: 'Choisis un galet plat et essaie de faire un ricochet sur l\'eau (sans viser personne !).', hard: 'Concours de ricochets : qui fera le plus de rebonds en trois essais ?' },
+  ],
+  ondes: [
+    { id: 'od-lerins', kind: 'observe', types: ['detective', 'nature', 'photo'], title: 'Les îles de Lérins',
+      easy: 'Regarde au large : vois-tu les îles en face ?', hard: 'Repère les deux îles de Lérins : Sainte-Marguerite (la plus grande) et Saint-Honorat, où vivent des moines.',
+      fact: 'Les îles de Lérins sont deux : Sainte-Marguerite, la plus grande, et Saint-Honorat, où des moines vivent encore aujourd\'hui.' },
+    { id: 'od-sable', kind: 'challenge', types: ['challenge', 'imaginary', 'treasure'], title: 'La sculpture de sable', coop: true, dry: true,
+      easy: 'Ensemble, sculptez un animal de la mer dans le sable : tortue, poisson ou poulpe !', hard: 'Sculptez le Fort Carré dans le sable, avec ses quatre pointes en étoile.' },
+  ],
+  ilette: [
+    { id: 'il-esterel', kind: 'observe', types: ['nature', 'photo', 'detective'], title: 'Les montagnes rouges',
+      easy: 'Au loin, derrière la mer, vois-tu des montagnes ?', hard: 'Repère le massif de l\'Esterel à l\'ouest : de quelle couleur sont ses roches au soleil ?',
+      fact: 'Les montagnes de l\'Esterel sont faites d\'une roche volcanique rouge, la rhyolite : elles rougeoient au coucher du soleil.' },
+    Q('il-napoleon', HIST, 'Le golfe de l\'empereur', 'La pointe de l\'Îlette marque l\'entrée d\'un golfe célèbre.', 'En 1815, un empereur a débarqué dans ce golfe pour reprendre le pouvoir.',
+      'Qui a débarqué à Golfe-Juan en 1815 ?', ['Napoléon, revenu de l\'île d\'Elbe', 'Christophe Colomb', 'Le pirate Barbe-Noire'],
+      'Le 1er mars 1815, Napoléon a débarqué à Golfe-Juan, de retour de l\'île d\'Elbe : c\'est le début des Cent-Jours.'),
+  ],
+  gallice: [
+    Q('ga-talmier', ['detective', 'treasure'], 'La naissance du port', 'Le Port Gallice est un port de plaisance assez récent.', 'Sa construction a commencé au début des années 1960.',
+      'En quelle année a commencé la construction du Port Gallice ?', ['1962', '1562', '2022'],
+      'La construction du Port Gallice a commencé en 1962. Il compte aujourd\'hui environ 450 places pour les bateaux.'),
+    Q('ga-pontons', ['nature', 'detective'], 'Des pontons plus hauts', 'Le port a été modernisé pour faire face à un changement de la mer.', 'Les pontons du port ont été rehaussés d\'environ 60 cm.',
+      'Pourquoi a-t-on rehaussé les pontons du Port Gallice ?', ['À cause de la montée du niveau de la mer', 'Pour que les bateaux voient mieux', 'Pour les pélicans'],
+      'Avec le réchauffement climatique, le niveau de la mer monte : les pontons ont été rehaussés d\'environ 60 cm.'),
+  ],
+  'palais-congres': [
+    Q('pc-2013', ['detective', 'treasure'], 'Un palais tout neuf', 'Le Palais des Congrès est un bâtiment moderne.', 'Il a ouvert ses portes au début des années 2010.',
+      'Quand le Palais des Congrès de Juan-les-Pins a-t-il ouvert ?', ['En 2013', 'En 1882', 'En 1715'],
+      'Le Palais des Congrès a ouvert en 2013, face à la Pinède Gould. Sous le bâtiment se cache un grand parking souterrain.'),
+    { id: 'pc-reflet', kind: 'photo', types: ['photo', 'imaginary'], title: 'Le palais miroir',
+      easy: 'Trouve ton reflet dans une vitre du bâtiment et fais une grimace pour la photo !', hard: 'Photographie le bâtiment avec un pin de la Pinède dans la même image : le moderne et la nature.' },
+  ],
+  // ---------- Chapelles et patrimoine ----------
+  'saint-jean': [
+    Q('sj-1796', HIST, 'Vendue pendant la Révolution', 'Pendant la Révolution française, beaucoup d\'églises ont été vendues.', 'En 1796, la chapelle a été achetée par un officier.',
+      'Que s\'est-il passé pour la chapelle en 1796 ?', ['Elle a été vendue comme « bien national » à un officier', 'Elle s\'est envolée', 'Elle est devenue une piscine'],
+      'Pendant la Révolution, les biens de l\'Église ont été vendus : en 1796, l\'officier Henri Guide a racheté la chapelle.'),
+    Q('sj-lerins', ['detective', 'imaginary'], 'Les moines des îles', 'Autrefois, la chapelle dépendait de moines vivant sur une île.', 'Les moines venaient d\'une abbaye que l\'on voit depuis le Cap d\'Antibes.',
+      'De quelle abbaye dépendait la chapelle Saint-Jean ?', ['L\'abbaye de Lérins', 'L\'abbaye du Mont-Saint-Michel', 'Une abbaye sur la Lune'],
+      'La chapelle Saint-Jean dépendait de l\'abbaye de Lérins, sur l\'île Saint-Honorat, en face de Cannes.'),
+  ],
+  bernardin: [
+    Q('sb-dimanche', ['detective', 'challenge'], 'Le jour de fermeture', 'La chapelle est en général ouverte, sauf un jour de la semaine.', 'Attention avant de venir : un jour de la semaine, la porte reste fermée.',
+      'Quel jour la chapelle Saint-Bernardin est-elle fermée ?', ['Le dimanche', 'Le mercredi', 'Le 30 février'],
+      'L\'entrée est libre, mais la chapelle est fermée le dimanche. Horaires à vérifier avant de venir.'),
+    { id: 'sb-roch', kind: 'observe', types: ['detective', 'treasure'], title: 'Le chien de saint Roch',
+      easy: 'Saint Roch est souvent représenté avec un chien. Le vois-tu ?', hard: 'Repère la statue de saint Roch : on le montre souvent avec un chien qui lui apporte du pain. Que tient le chien ?',
+      fact: 'D\'après la légende, saint Roch, tombé malade, a été sauvé par un chien qui lui apportait chaque jour un pain.' },
+    { id: 'sb-ruelle', kind: 'count', types: ['challenge', 'detective'], title: 'Les pas de la ruelle',
+      easy: 'Compte tes pas depuis la porte de la chapelle jusqu\'au coin de la rue.', hard: 'Compte tes pas jusqu\'à la place Nationale : combien de pas faut-il pour 100 mètres environ ?' },
+  ],
+  cathedrale: [
+    Q('ca-1945', HIST, 'Un monument protégé', 'La cathédrale est un monument historique.', 'Elle a été classée juste à la fin de la Seconde Guerre mondiale.',
+      'En quelle année la cathédrale a-t-elle été classée monument historique ?', ['1945', '1245', '2045'],
+      'La cathédrale Notre-Dame d\'Antibes est classée monument historique depuis 1945.'),
+    { id: 'ca-silence', kind: 'challenge', types: ['challenge', 'detective'], title: 'Le défi du silence', coop: true, timer: 30,
+      easy: 'À l\'intérieur, restez 30 secondes en silence total. Qu\'entendez-vous ?', hard: 'Trente secondes de silence : écoutez l\'écho. Pourquoi les sons résonnent-ils autant dans une église ?',
+      fact: 'Les murs de pierre et la grande hauteur sous les voûtes renvoient les sons : c\'est l\'écho.' },
+  ],
+  'bois-garoupe': [
+    Q('bg-conservatoire', ['nature', 'detective'], 'Les gardiens du rivage', 'Ce bois appartient à un organisme qui protège la nature au bord de la mer.', 'Le Conservatoire du littoral achète des terrains pour qu\'on ne construise jamais dessus.',
+      'À quoi sert le Conservatoire du littoral ?', ['À protéger les rivages pour toujours', 'À construire des hôtels', 'À vendre des glaces'],
+      'Le Conservatoire du littoral achète des terrains au bord de la mer pour les protéger de la construction, pour toujours.'),
+    { id: 'bg-cachette', kind: 'imagine', types: ['imaginary', 'nature'], title: 'La cachette des animaux',
+      easy: 'Trouve un endroit où un petit animal pourrait se cacher : un trou, une souche, un buisson.', hard: 'Cherche des indices de vie animale : trous, plumes, pommes de pin rongées. Qui est passé par là ?' },
+  ],
+  school: [
+    Q('sc-3ans', ['detective', 'imaginary'], 'L\'école des artistes', 'La sChOOl propose des cours pour apprendre la musique et le dessin.', 'On peut y apprendre la musique, le chant et les arts plastiques très jeune.',
+      'À partir de quel âge peut-on suivre des ateliers à La sChOOl ?', ['Dès 3 ans', 'Seulement après 50 ans', 'Jamais'],
+      'La sChOOl accueille les enfants dès 3 ans pour des ateliers de musique, de chant et d\'arts plastiques.'),
+    Q('sc-label', ['detective', 'treasure'], 'Les organisateurs du festival', 'L\'équipe de La sChOOl organise aussi un grand festival de fresques.', 'Ce festival d\'automne fait peindre les murs de toute la ville depuis 2020.',
+      'Quel festival est organisé par l\'équipe de La sChOOl ?', ['Coul\'Heures d\'Automne', 'Le Festival de Cannes', 'Le Tour de France'],
+      'L\'association Label Note, qui fait vivre La sChOOl, organise le festival Coul\'Heures d\'Automne depuis 2020.'),
+  ],
+};

@@ -2,6 +2,8 @@
 import { MORE_PLACES, MORE_PLACE_STEPS, FACTS, MORE_BADGES } from './data-antibes2.js';
 import { NEW_PLACES, MERGE_STEPS, RENAMES, MOVES, REMOVED_STEPS, REMOVED_PLACES } from './data-antibes3.js';
 import { EXTRA_PLACES, EXTRA_PLACE_STEPS, EXTRA_GENERIC_STEPS, EXTRA_BONUS_STEPS, EXTRA_STORIES, EXTRA_THEMES } from './data-extra.js';
+import { PLACE_CONTEXT, DETAIL_STEPS, REPLAY_BADGES } from './data-antibes4.js';
+import { SMALL_STEPS } from './data-antibes5.js';
 
 // Types d'aventure : treasure, detective, nature, photo, challenge, imaginary.
 // Une mission : { id, kind, types, title, easy, hard, quiz?, fact?, wx?, dry?, coop?, timer? }
@@ -519,6 +521,10 @@ for (const [sid, from, to] of MOVES) {
   const i = f ? f.steps.findIndex(s => s.id === sid) : -1;
   if (f && t && i >= 0) t.steps.push(...f.steps.splice(i, 1));
 }
+// 4e vague : contexte de chaque lieu et questions ciblées
+for (const [id, steps] of Object.entries(DETAIL_STEPS)) PLACES.find(p => p.id === id)?.steps.push(...steps);
+for (const [id, steps] of Object.entries(SMALL_STEPS)) PLACES.find(p => p.id === id)?.steps.push(...steps);
+for (const p of PLACES) if (PLACE_CONTEXT[p.id]) p.context = PLACE_CONTEXT[p.id];
 for (const p of PLACES) p.steps = p.steps.filter(s => !REMOVED_STEPS.includes(s.id));
 for (const p of PLACES) for (const st of p.steps) if (FACTS[st.id] && !st.fact) st.fact = FACTS[st.id];
 for (const st of GENERIC_STEPS) if (FACTS[st.id] && !st.fact) st.fact = FACTS[st.id];
@@ -577,6 +583,7 @@ export const COLLECTIONS = [
 
 for (const b of MORE_BADGES) COLLECTIONS.find(c => c.id === (b.id.startsWith('n-') ? 'nature' : 'explorateurs')).badges.push(b);
 
+COLLECTIONS.find(c => c.id === 'explorateurs').badges.push(...REPLAY_BADGES);
 export const ALL_BADGES = COLLECTIONS.flatMap(c => c.badges.map(b => ({ ...b, collection: c.id })));
 
 export const LEVELS = [

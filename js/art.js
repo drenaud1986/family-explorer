@@ -106,6 +106,7 @@ const BADGE_ICON = {
   'n-1': 'leaf', 'n-3': 'binoculars', 'n-vert': 'tree', 'n-mer': 'shell', 'n-thuret': 'palm', 'n-foret': 'footprints',
   'h-antipolis': 'amphora', 'h-fort': 'fort', 'h-musees': 'palette', 'h-detective': 'magnifier', 'h-artistes': 'pencil',
   's-printemps': 'flower', 's-ete': 'sun', 's-automne': 'leaf', 's-hiver': 'snowflake', 's-pluie': 'umbrella',
+  'm-1': 'crown', 'm-5': 'crown', 'm-15': 'crown', 'w-1': 'flame', 'w-5': 'flame', 'w-15': 'trophy',
   'e-1': 'boot', 'e-5': 'backpack', 'e-10': 'crown', 'e-types': 'puzzle', 'e-equipe': 'heart', 'e-surprise': 'chest', 'e-bonus': 'gem', 'e-lieux': 'map', 'e-20': 'trophy', 'e-tous': 'compass', 'e-savoir': 'book', 'e-serie': 'flame', 'n-gardien': 'pine',
   'x-halloween': 'pumpkin', 'x-noel': 'tree', 'x-musique': 'note', 'x-jazz': 'note', 'x-nouvelan': 'star', 'x-mimosa': 'sun',
 };
@@ -221,7 +222,7 @@ export const MAP_ZONES = {
   nord: { label: 'Quartiers', box: '6 14 254 156' },
 };
 
-export function treasureMap(places, explored, zone = 'tout') {
+export function treasureMap(places, explored, zone = 'tout', mastered = new Set()) {
   const coast = 'M0 0H252Q256 30 258 46Q268 80 262 120Q258 140 250 152L266 170Q290 186 292 214Q298 240 290 262Q268 276 266 296Q284 312 300 330Q312 372 302 404Q290 446 272 480Q246 488 230 456Q214 430 216 400Q200 376 176 372Q140 366 112 370Q80 378 56 384Q30 388 0 386Z';
   const route = ROUTE.filter(id => MAP_POS[id]).map((id, i) => `${i ? 'L' : 'M'}${MAP_POS[id][0]} ${MAP_POS[id][1]}`).join('');
   const waves = [[320, 60], [300, 150], [336, 230], [326, 300], [340, 420], [180, 430], [110, 410], [60, 440], [200, 500], [330, 500]]
@@ -230,8 +231,9 @@ export function treasureMap(places, explored, zone = 'tout') {
     .map(([x, y]) => nested('tree', x - 14, y - 14, 28)).join('');
   const pins = places.map(p => {
     const pos = MAP_POS[p.id]; if (!pos) return '';
-    const done = explored.has(p.id);
-    return `<g class="map-node" data-act="map-pin" data-id="${p.id}" tabindex="0" role="button" aria-label="${p.name}${done ? ', exploré' : ', à découvrir'}">
+    const done = explored.has(p.id); const master = mastered.has(p.id);
+    return `<g class="map-node" data-act="map-pin" data-id="${p.id}" tabindex="0" role="button" aria-label="${p.name}${master ? ', maîtrisé' : done ? ', exploré' : ', à découvrir'}">
+      ${master ? `<circle cx="${pos[0]}" cy="${pos[1]}" r="16.5" fill="none" stroke="#E0A21B" stroke-width="3.5"/>` : ''}
       <circle class="pin-bg" cx="${pos[0]}" cy="${pos[1]}" r="12.5" fill="${done ? C.sun : C.cream}" stroke="${C.ink}" stroke-width="3" ${done ? '' : 'stroke-dasharray="5 4"'}/>
       ${nested(PLACE_ICON[p.id] || 'star', pos[0] - 8.5, pos[1] - 8.5, 17)}
       ${done ? `<circle cx="${pos[0] + 10}" cy="${pos[1] - 10}" r="5" fill="${C.leaf}" stroke="${C.ink}" stroke-width="2"/><path d="M${pos[0] + 7.6} ${pos[1] - 10}l1.7 1.7 2.8-3.5" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>` : ''}
@@ -281,9 +283,49 @@ export const CHARACTER_GALLERY = [
   ...['heureux', 'surpris', 'interrogatif', 'inquiet', 'fier', 'amuse', 'marche', 'observation-loupe', 'photographie', 'celebration'].map(f => ({ src: `img/pistou/pistou-${f}.png`, label: f.replace('-', ' ') })),
   ...['souriant', 'surpris', 'complice', 'conteur', 'donneur-indice', 'aventurier'].map(f => ({ src: `img/pistou/capitaine-${f}.png`, label: 'capitaine ' + f.replace('-', ' ') })),
 ];
-export const characterSrc = (who, mood = 'happy') => who === 'captain'
-  ? `img/pistou/capitaine-${CAPTAIN_FILE[mood] || 'souriant'}.png`
-  : `img/pistou/pistou-${PISTOU_FILE[mood] || 'heureux'}.png`;
+// Nouvelles émotions (voir recherche/brief-illustrations.md) : [fichier, pose de repli tant que l'image n'existe pas]
+export const NEW_POSES = {
+  pistou: { sad: ['decu', 'worried'], run: ['court', 'walk'], point: ['pointe', 'hint'], whisper: ['chuchote', 'wink'], clap: ['applaudit', 'cheer'],
+    map: ['carte', 'walk'], rain: ['pluie', 'worried'], sun: ['soleil', 'happy'], lamp: ['lampe', 'loupe'], bye: ['au-revoir', 'happy'],
+    trophy: ['trophee', 'cheer'], sleep: ['dort', 'happy'], ponder: ['reflechit', 'thinking'], binoculars: ['jumelles', 'loupe'],
+    diver: ['plongeur', 'happy'], artist: ['artiste', 'photo'] },
+  captain: { sad: ['colere', 'worried'], clap: ['rire', 'cheer'], trophy: ['coffre', 'cheer'], point: ['longue-vue', 'hint'], binoculars: ['longue-vue', 'loupe'],
+    bye: ['salut', 'happy'], map: ['carte', 'story'], whisper: ['perroquet', 'wink'], rain: ['tempete', 'worried'], sun: ['salut', 'happy'],
+    run: ['aventurier', 'walk'], ponder: ['donneur-indice', 'thinking'], lamp: ['longue-vue', 'loupe'], sleep: ['souriant', 'happy'],
+    diver: ['souriant', 'happy'], artist: ['conteur', 'story'] },
+};
+const prefix = who => who === 'captain' ? 'capitaine' : 'pistou';
+// Images nouvelles réellement présentes (vérifiées au démarrage, mémorisées pour le hors-ligne)
+const AVAIL_KEY = 'fe-new-poses';
+let available = new Set();
+try { available = new Set(JSON.parse(localStorage.getItem(AVAIL_KEY) || '[]')); } catch { /* stockage indisponible */ }
+export async function probeNewPoses() {
+  const files = new Set();
+  for (const [who, map] of Object.entries(NEW_POSES)) for (const [file] of Object.values(map)) files.add(`${prefix(who)}-${file}`);
+  const known = new Set([...Object.values(PISTOU_FILE).map(f => 'pistou-' + f), ...Object.values(CAPTAIN_FILE).map(f => 'capitaine-' + f)]);
+  let changed = false;
+  await Promise.all([...files].filter(f => !known.has(f)).map(async f => {
+    try {
+      const r = await fetch(`img/pistou/${f}.png`, { method: 'HEAD', cache: 'no-store' });
+      const ok = r.ok && (r.headers.get('content-type') || '').startsWith('image');
+      if (ok !== available.has(f)) { ok ? available.add(f) : available.delete(f); changed = true; }
+    } catch { /* hors connexion : on garde ce qu'on savait */ }
+  }));
+  try { localStorage.setItem(AVAIL_KEY, JSON.stringify([...available])); } catch { /* ignoré */ }
+  return changed;
+}
+export const characterSrc = (who, mood = 'happy') => {
+  const extra = NEW_POSES[who === 'captain' ? 'captain' : 'pistou'][mood];
+  if (extra) {
+    const f = `${prefix(who)}-${extra[0]}`;
+    const known = who === 'captain' ? Object.values(CAPTAIN_FILE).includes(extra[0]) : Object.values(PISTOU_FILE).includes(extra[0]);
+    if (known || available.has(f)) return `img/pistou/${f}.png`;
+    mood = extra[1];
+  }
+  return who === 'captain'
+    ? `img/pistou/capitaine-${CAPTAIN_FILE[mood] || 'souriant'}.png`
+    : `img/pistou/pistou-${PISTOU_FILE[mood] || 'heureux'}.png`;
+};
 export function character(who, mood = 'happy', cls = '') {
   const name = who === 'captain' ? 'Capitaine Barbe-Sel' : 'Pistou';
   return `<img class="char ${cls}" src="${characterSrc(who, mood)}" alt="${name}" draggable="false">`;

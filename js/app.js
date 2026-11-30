@@ -3,8 +3,11 @@ import { PLACES, TYPES, ROLES, COLLECTIONS, ALL_BADGES, LEVELS, AVATARS, WEATHER
 import { generate, suggest, nearestPlace, warningsFor, levelFor, computeLevels, rng } from './generator.js';
 import { state, save, uid, putPhoto, deletePhoto, photoURL, resizeImage, requestPersistence, exportBackup, importBackup, replaceState } from './store.js';
 import { renderSouvenir } from './souvenir.js';
-import { chest, icon, mascot, medal, guideArt, guideWho, character, CHARACTER_GALLERY, treasureMap, MAP_ZONES, PLACE_ICON, TYPE_ICON, KIND_ICON, ROLE_HAT, ICON_NAMES, MOODS, HAT_NAMES, COLLECTION_COLOR } from './art.js';
+import { chest, icon, mascot, medal, guideArt, guideWho, character, CHARACTER_GALLERY, probeNewPoses, treasureMap, MAP_ZONES, PLACE_ICON, TYPE_ICON, KIND_ICON, ROLE_HAT, ICON_NAMES, MOODS, HAT_NAMES, COLLECTION_COLOR } from './art.js';
 import { PHOTOS, placePhoto, stepPhoto, photoURLs, stepDetail, DEFAULT_HINTS } from './photos.js';
+import { ensureSeen, recordSeen, placeProgress, masteredPlaces, placeStarsHtml, weeklyChallenge, checkWeekly, weeklyCount, weeklyBonusStars, WEEKLY_REWARD } from './replay.js';
+import { initLang, translateDOM, watchDOM, t, lang, setLang, locale } from './i18n.js';
+import { voiceSupported, setVoiceLang, speak, stop as stopVoice, speaking, onVoiceChange } from './voice.js';
 import { SOUNDS, play, setSoundEnabled, soundEnabled, preloadSounds, soundURLs } from './sounds.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -16,7 +19,7 @@ const currentAdv = () => state.adventures.find(a => a.id === state.currentId && 
 const doneAdvs = () => state.adventures.filter(a => a.status === 'done').sort((a, b) => b.finishedAt.localeCompare(a.finishedAt));
 const explored = () => new Set(doneAdvs().map(a => a.placeId));
 const advStars = a => a.steps.reduce((s, x) => s + (x.stars || 0), 0) + (a.bonus?.done ? 2 : 0);
-const totalStars = () => doneAdvs().reduce((s, a) => s + advStars(a), 0);
+const totalStars = () => doneAdvs().reduce((s, a) => s + advStars(a), 0) + weeklyBonusStars();
 const hourNow = () => new Date().getHours();
 const youngestAge = () => Math.min(99, ...state.family.members.map(m => m.age));
 const factOf = st => st.fact || st.quiz?.explain || null;
@@ -30,7 +33,7 @@ function streak() {
   let n = 0; while (weeks.has(w)) { n++; w--; }
   return n;
 }
-const fmtDate = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const fmtDate = iso => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 
 let draft = null;      // paramètres du générateur
 let preview = null;    // aventure générée, pas encore lancée
@@ -113,6 +116,7 @@ function render() {
   const r = route();
   if (!state.family.members.length && r.path !== 'bienvenue') { location.replace('#/bienvenue'); return; }
   clearInterval(ui.timer?.id); ui.timer = null;
+  if (ui.voiceAt && ui.voiceAt !== location.hash + ':' + (currentAdv()?.pos ?? '') + ':' + !!ui.clue) { stopVoice(); ui.voiceAt = null; }
   const screens = { accueil: home, explorer, aventure: adventure, collection, famille: family, creer: wizard, apercu: previewScreen, album: albumDetail, bienvenue: onboarding, kit: kitScreen, credits: creditsScreen, aventures: adventuresScreen };
   const fn = screens[r.path] || home;
   const tabbarHidden = ['bienvenue'].includes(r.path);
@@ -130,10 +134,67 @@ function render() {
 const after = {};
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
 
+// Pistou s'habille selon la météo et l'heure
+function homeMood() {
+  const wk = weatherKind(); const h = hourNow();
+  return wk === 'rain' ? 'rain' : wk === 'heat' ? 'sun' : h >= 19 || h < 7 ? 'lamp' : 'map';
+}
+
+// ---------- Raisons de revenir ----------
+function weeklyCard() {
+  const ch = weeklyChallenge();
+  const pct = Math.round(ch.n / ch.goal * 100);
+  return `<div class="card weekly ${ch.done ? 'done' : ''} stack">
+    <div class="row" style="align-items:center;gap:10px"><span class="kind-ico">${icon(ch.icon)}</span>
+      <div style="flex:1"><p class="small muted">Défi de la semaine · ${ch.done ? 'relevé ✅' : `encore ${ch.daysLeft} jour${ch.daysLeft > 1 ? 's' : ''}`}</p><b>${esc(ch.text)}</b></div>
+      <span class="pill">+${WEEKLY_REWARD} ⭐</span></div>
+    ${ch.done ? '' : `<div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><span class="small muted">${ch.n} / ${ch.goal}</span>`}
+  </div>`;
+}
+function placeMasteryCard(id, justMastered = false) {
+  const pr = placeProgress(id);
+  if (!pr.visited) return '';
+  const msg = pr.mastered ? (justMastered ? 'Bravo, vous maîtrisez ce lieu ! 👑' : 'Lieu maîtrisé 👑') : pr.stars === 2 ? 'Encore quelques missions pour maîtriser ce lieu.' : 'Revenez : d\'autres missions vous attendent ici !';
+  return `<div class="mastery ${pr.mastered ? 'gold' : ''}">${placeStarsHtml(pr.stars)}<div><b>${msg}</b><span class="small muted">${pr.seen} / ${pr.total} missions découvertes</span></div></div>`;
+}
+
+// ---------- Langue ----------
+function langButtons() {
+  return `<button class="chip ${lang === 'fr' ? 'on' : ''}" data-act="lang" data-l="fr" aria-pressed="${lang === 'fr'}">🇫🇷 Français</button><button class="chip ${lang === 'en' ? 'on' : ''}" data-act="lang" data-l="en" aria-pressed="${lang === 'en'}">🇬🇧 English</button>`;
+}
+
+// ---------- Lecture à voix haute ----------
+function speakBtn(key, label = 'Écouter') {
+  if (!voiceSupported()) return '';
+  const on = speaking() === key;
+  return `<button class="speak-btn${on ? ' on' : ''}" data-act="speak" data-k="${key}" aria-label="${on ? 'Arrêter la lecture' : label}">${on ? '⏹' : '🔊'}<span>${on ? 'Stop' : label}</span></button>`;
+}
+onVoiceChange(() => document.querySelectorAll('.speak-btn').forEach(b => { const on = speaking() === b.dataset.k; b.classList.toggle('on', on); b.firstChild.textContent = on ? '⏹' : '🔊'; b.querySelector('span').textContent = on ? 'Stop' : 'Écouter'; }));
+// Textes à lire selon l'écran
+function speechFor(key) {
+  const a = currentAdv(); if (!a) return [];
+  const step = a.steps[a.pos];
+  if (key === 'intro') return [a.title, a.intro, placeById(a.placeId)?.context];
+  if (key === 'clue') return [t('Mission réussie !'), ui.clue?.fact ? t('Le savais-tu ? ') + ui.clue.fact : '', a.lines[a.pos % a.lines.length]];
+  if (key === 'mission' && step) {
+    const hard = a.levels.hard.length && !a.levels.easy.length;
+    const both = a.levels.easy.length && a.levels.hard.length;
+    const parts = [step.title, both ? step.easy : hard ? step.hard : step.easy];
+    if (both) parts.push(t('Pour les grands : ') + step.hard);
+    if (step.kind === 'quiz') {
+      if (step.answer === 'ok') parts.splice(0, parts.length, step.quiz.explain);
+      else { parts.push(step.quiz.q); rngOrder(a.seed + a.pos, step.quiz.choices.length).forEach((i, n) => parts.push(t('Réponse {} : {}', n + 1, step.quiz.choices[i]))); }
+    }
+    return parts;
+  }
+  return [];
+}
+
 // ---------- Écran : Bienvenue ----------
 let onboardMembers = [];
 function onboarding() {
   return `
+  <div class="lang-switch">${langButtons()}</div>
   <div class="splash">
     ${logo()}
     <div class="splash-pistou">${character('pistou', 'happy', 'splash-char')}</div>
@@ -152,7 +213,26 @@ function onboarding() {
     <button class="btn ghost block" data-act="member-add" data-ctx="onboard">➕ Ajouter un explorateur</button>
   </div>
   <button class="btn big block" data-act="ob-done" ${onboardMembers.length ? '' : 'disabled'}>C'est parti ! 🚀</button>
-  <p class="muted small center">Tout reste sur ce téléphone. Un seul appareil suffit pour toute la famille.</p>`;
+  <p class="muted small center">Tout reste sur ce téléphone. Un seul appareil suffit pour toute la famille.</p>
+  <div class="card stack antibes-intro">
+    <h2>Antibes, entre mer et patrimoine</h2>
+    <p>Il y a plus de 2 300 ans, des marins grecs ont fondé ici <b>Antipolis</b>, « la ville d'en face ». Aujourd'hui, Antibes Juan-les-Pins garde ses remparts face à la mer, le <b>Fort Carré</b> en forme d'étoile, le château où <b>Picasso</b> a peint en 1946 et le phare de la Garoupe, au sommet du Cap d'Antibes.</p>
+    <p>Côté Juan-les-Pins : des plages de sable, la Pinède et ses écureuils, et le festival <b>Jazz à Juan</b> depuis 1960.</p>
+    <p class="antibes-count"><b>${PLACES.length} lieux</b> à explorer en famille : vieille ville, bord de mer, jardins, musées et parcs.</p>
+  </div>
+  ${antibesMontage()}`;
+}
+
+// Montage photo des lieux emblématiques (photos libres de Wikimedia Commons)
+const MONTAGE = [['fort-carre', 'Fort Carré'], ['vieil-antibes', 'Vieil Antibes'], ['port-vauban', 'Port Vauban'], ['picasso', 'Musée Picasso'], ['garoupe', 'La Garoupe'], ['pinede', 'Pinède Gould'], ['juan-plage', 'Juan-les-Pins']];
+function antibesMontage() {
+  const items = MONTAGE.map(([id, name]) => ({ id, name, ph: placePhoto(id) })).filter(x => x.ph);
+  if (!items.length) return '';
+  return `<section class="montage" aria-label="Lieux emblématiques d'Antibes">
+    <h2>Les lieux emblématiques</h2>
+    <div class="montage-grid">${items.map((x, i) => `<figure class="m${i}"><img src="${x.ph.src}" alt="${esc(x.name)}" loading="lazy" decoding="async"><figcaption>${esc(x.name)}</figcaption></figure>`).join('')}</div>
+    <p class="montage-credit">Photos Wikimedia Commons : ${items.map(x => `${esc(x.name)} © ${esc(x.ph.author)} (${esc(x.ph.license)})`).join(' · ')}</p>
+  </section>`;
 }
 
 // ---------- Écran : Accueil ----------
@@ -182,7 +262,7 @@ function home() {
 
   <div class="home-hero">
     <div class="speech">Prêt pour une nouvelle aventure ?</div>
-    ${character('pistou', 'happy', 'home-char')}
+    ${character('pistou', homeMood(), 'home-char')}
   </div>
   <div class="tiles3">
     <a class="tile" href="#/explorer">${icon('spyglass')}<b>Découvrir</b><small>les lieux</small></a>
@@ -190,6 +270,7 @@ function home() {
     <a class="tile" href="#/collection">${icon('trophy')}<b>Collectionner</b><small>des badges</small></a>
   </div>
 
+  ${weeklyCard()}
   ${dayCard(sug)}
   <div class="row">
     <a class="btn" href="#/creer">${icon('map', 'ico-btn')} Créer</a>
@@ -226,7 +307,7 @@ function explorer() {
   </div>
   ${real ? `<div id="map" role="region" aria-label="Carte des lieux d'Antibes"><div class="empty"><div class="em">🗺️</div><p class="muted">Chargement de la carte…</p></div></div>`
     : `<div class="chip-row zones">${Object.entries(MAP_ZONES).map(([k, z]) => `<button class="chip" data-act="map-zone" data-z="${k}" aria-pressed="${(ui.mapZone || 'tout') === k}">${z.label}</button>`).join('')}</div>
-    <div class="tmap-wrap">${treasureMap(PLACES, ex, ui.mapZone || 'tout')}</div><p class="small muted center">Touchez un lieu pour partir à l'aventure. Choisissez un quartier pour zoomer.</p>`}
+    <div class="tmap-wrap">${treasureMap(PLACES, ex, ui.mapZone || 'tout', masteredPlaces())}</div><p class="small muted center">Touchez un lieu pour partir à l'aventure. Choisissez un quartier pour zoomer.</p>`}
   <div class="legend"><span><i class="dot done"></i> Exploré (${ex.size})</span><span><i class="dot"></i> À découvrir (${PLACES.length - ex.size})</span></div>
   <div class="stack">
     ${PLACES.map(p => `
@@ -246,6 +327,12 @@ function loadLeaflet() {
     s.onload = () => res(window.L); s.onerror = () => { leafletP = null; rej(new Error('leaflet')); }; document.head.append(s);
   });
 }
+after.creer = () => {
+  if (!ui.scrollToWho) return;
+  ui.scrollToWho = false;
+  const el = document.getElementById('who');
+  if (el) setTimeout(() => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 12, behavior: 'smooth' }), 60);
+};
 after.explorer = async () => {
   const el = document.getElementById('map');
   if (!el) return;
@@ -295,6 +382,7 @@ const AREAS = [
 ];
 function wizard(r) {
   ensureDraft(r.q);
+  if (r.q.place) ui.scrollToWho = true; // lieu déjà choisi (carte, liste) : on va directement aux explorateurs
   if (r.q.place || r.q.type) history.replaceState(null, '', '#/creer');
   const ex = explored();
   const members = state.family.members;
@@ -309,13 +397,13 @@ function wizard(r) {
   <section class="stack"><h2>1. Où allons-nous ?</h2>
     ${AREAS.map(([title, test]) => `<h3 class="area-title">${title}</h3><div class="place-grid">
       ${PLACES.filter(test).map(p => `<button class="place" data-act="d-set" data-k="placeId" data-v="${p.id}" ${press(draft.placeId === p.id)}>
-        <span class="em">${placeIcon(p.id)}</span><b>${esc(p.name)}</b><small>${p.indoor ? '☔ abrité' : p.area}${p.minAge ? ` · ${p.minAge} ans +` : ''}</small>${ex.has(p.id) ? '<span class="done-dot" aria-label="déjà exploré">✅</span>' : ''}</button>`).join('')}</div>`).join('')}
+        <span class="em">${placeIcon(p.id)}</span><b>${esc(p.name)}</b><small>${p.indoor ? t('☔ abrité') : p.area}${p.minAge ? t(' · {} ans +', p.minAge) : ''}</small>${ex.has(p.id) ? '<span class="done-dot" aria-label="déjà exploré">✅</span>' : ''}</button>`).join('')}</div>`).join('')}
     <div class="place-grid">
       <button class="place" data-act="d-set" data-k="placeId" data-v="autour" ${press(draft.placeId === 'autour')}><span class="em">${placeIcon('autour')}</span><b>Autour de moi</b><small>Géolocalisation</small></button>
     </div>
   </section>
 
-  <section class="stack"><h2>2. Qui part à l'aventure ?</h2>
+  <section class="stack" id="who"><h2>2. Qui part à l'aventure ?</h2>
     <div class="member-toggle">
       ${members.map(m => `<button class="chip" data-act="d-member" data-id="${m.id}" ${press(draft.memberIds.includes(m.id))}><span class="av">${m.avatar}</span>${esc(m.name)} · ${m.age} ans</button>`).join('')}
       <button class="chip" data-act="member-add" data-ctx="wizard">➕</button>
@@ -374,6 +462,12 @@ async function doGenerate(seed) {
 }
 
 // ---------- Écran : Aperçu ----------
+// « Le lieu en bref » : contexte vérifié du lieu
+function placeContext(id, cls = 'card') {
+  const c = placeById(id)?.context;
+  return c ? `<div class="${cls} place-context"><h3>${icon('book')} Le lieu en bref</h3><p>${esc(c)}</p></div>` : '';
+}
+
 function previewScreen() {
   if (!preview) { location.replace('#/creer'); return ''; }
   const a = preview; const T = TYPES[a.type]; const secret = a.surprise;
@@ -385,6 +479,7 @@ function previewScreen() {
     ${secret ? `<div class="face art">${mascot({ hat: 'explorer', mood: 'wink', accessory: false })}</div>` : face(a)}
     <div class="bubble parchment"><b>${secret ? 'Personnage mystère' : esc(a.guide.name)}</b>${secret ? 'Le scénario sera révélé une fois sur place. Prêts à être surpris ?' : esc(a.intro)}</div>
   </div>
+  ${placeContext(a.placeId)}
   <div class="card stack">
     <h3>Les missions</h3>
     <ol class="steps-preview">
@@ -411,7 +506,7 @@ function placeHero(a, label, secret = false) {
 // ---------- Logo, aventure du jour, aventures prêtes à jouer ----------
 function logo() {
   return `<div class="logo" role="img" aria-label="Family Explorer, les sorties deviennent des aventures">
-    <span class="logo-title">Family<br>Explorer</span><span class="logo-compass">${icon('compass')}</span>
+    <span class="logo-title">Family<br>Explorer</span><img class="logo-fort" src="img/logo-fort.png" alt="" width="256" height="256">
     <span class="logo-ribbon">Les sorties deviennent des aventures</span></div>`;
 }
 const CAT_NATURE = ['nature', 'jardin', 'forêt', 'oiseaux', 'rivière', 'randonnée', 'mer'];
@@ -480,7 +575,7 @@ function adventure() {
   const a = currentAdv();
   if (!a) return `
     <div class="top"><h1>Aventure</h1></div>
-    <div class="card empty">${character('pistou', 'thinking', 'empty-char')}<h2>Aucune aventure en cours</h2><p class="muted">Choisissez une aventure prête à jouer ou créez la vôtre !</p>
+    <div class="card empty">${character('pistou', 'sleep', 'empty-char')}<h2>Aucune aventure en cours</h2><p class="muted">Choisissez une aventure prête à jouer ou créez la vôtre !</p>
       <a class="btn block" href="#/aventures">${icon('puzzle', 'ico-btn')} Aventures prêtes à jouer</a><a class="btn ghost block" href="#/creer">${icon('map', 'ico-btn')} Créer une aventure</a></div>`;
 
   const missions = a.steps.length;
@@ -503,9 +598,10 @@ function adventure() {
     return `${head}
     ${placeHero(a, `${TYPES[a.type].name}${a.themeName ? ' · ' + a.themeName : ''}`)}
     <div class="story parchment">
-      <div class="story-art">${guideArt(a, 'story')}</div>
-      <div class="stack"><b class="story-name">${esc(a.guide.name)}</b><p>${esc(a.intro)}</p><p class="small">Chaque mission réussie vous donne une <b>lettre du code secret</b> !</p></div>
+      <div class="story-art">${guideArt(a, a.type === 'treasure' ? 'map' : 'story')}</div>
+      <div class="stack"><b class="story-name">${esc(a.guide.name)}</b><p>${esc(a.intro)}</p>${speakBtn('intro')}<p class="small">Chaque mission réussie vous donne une <b>lettre du code secret</b> !</p></div>
     </div>
+    ${placeContext(a.placeId)}
     ${a.memberIds.length >= 2 ? `<div class="card stack"><h3>Les rôles de l'équipe</h3><p class="small muted">Ils changent à chaque mission, pour que chacun participe.</p>
       <div class="role-team">${ROLES.slice(0, Math.min(Math.max(a.memberIds.length, 3), ROLES.length)).map(r => `<div class="role-card">${mascot({ hat: ROLE_HAT[r.id], mood: 'happy' })}<b>${r.name}</b><span class="muted small">${r.job}</span></div>`).join('')}</div></div>` : ''}
     <button class="btn big block leaf" data-act="intro-ok">Première mission ➜</button>`;
@@ -516,12 +612,13 @@ function adventure() {
     const last = a.pos >= missions - 1;
     return `${head}
     <div class="card clue-pop">
-      <div class="clue-art">${guideArt(a, 'cheer')}</div>
+      <div class="clue-art">${guideArt(a, 'clap')}</div>
       <p class="muted">Mission réussie ! Nouvelle lettre du code :</p>
       <div class="letter flip">${ui.clue.letter}</div>
       <div class="stars-row">${Array.from({ length: 3 }, (_, i) => `<span class="star-pop" style="animation-delay:${0.35 + i * 0.18}s">${icon('star', i < ui.clue.stars ? 'on' : 'off')}</span>`).join('')}</div>
       ${ui.clue.fact ? `<div class="fact-card"><span class="fact-ico">${icon('book')}</span><div><b>Le savais-tu ?${ui.clue.isNew ? ' <span class="pill new">Nouveau secret !</span>' : ''}</b><p>${esc(ui.clue.fact)}</p></div></div>` : ''}
       <div class="bubble parchment" style="text-align:left;width:100%"><b>${esc(a.guide.name)}</b>${esc(a.lines[a.pos % a.lines.length])}</div>
+      ${speakBtn('clue')}
     </div>
     <button class="btn big block leaf" data-act="clue-ok">${last ? icon('key', 'ico-btn') + ' Le code secret' : 'Mission suivante ➜'}</button>`;
   }
@@ -543,6 +640,7 @@ function adventure() {
   <article class="mission">
     <div class="band"><span class="k">${icon(KIND_ICON[step.kind])}</span><h2>${esc(step.title)}</h2><span class="small">${K.name}</span></div>
     <div class="inner">
+      ${speakBtn('mission', step.kind === 'quiz' && step.answer === 'ok' ? 'Écouter l’explication' : 'Écouter la mission')}
       ${roles}
       ${step.coop ? '<span class="pill leaf" style="align-self:flex-start">🤝 Mission d\'équipe : tout le monde participe !</span>' : ''}
       ${levelsHtml}
@@ -570,7 +668,7 @@ function stepAction(a, step) {
       return `
       <h3>🧩 ${esc(q.q)}</h3>
       <div class="stack">${order.map(i => `<button class="choice ${solved && i === q.answer ? 'right' : ui.quizWrong.has(i) ? 'wrong' : ''}" data-act="quiz" data-i="${i}" ${solved ? 'disabled' : ''}>${esc(q.choices[i])}</button>`).join('')}</div>
-      ${ui.quizWrong.size && !solved ? `<div class="oops">${guideArt(a, 'worried')}<p>Presque ! Essayez encore, vous allez trouver 💪</p></div>` : ''}
+      ${ui.quizWrong.size && !solved ? `<div class="oops">${guideArt(a, 'sad')}<p>Presque ! Essayez encore, vous allez trouver 💪</p></div>` : ''}
       ${solved ? `<div class="explain">💡 ${esc(q.explain)}</div><button class="btn big block leaf" data-act="complete" data-stars="${ui.quizWrong.size ? 1 : 2}">Continuer ➜</button>` : ''}`;
     }
     case 'count':
@@ -599,13 +697,13 @@ const KIND_TIP = {
   imagine: 'Ferme les yeux… et laisse parler ton imagination !',
   quiz: 'Réfléchis bien, la réponse est autour de toi !',
 };
-const HINT_MOOD = ['thinking', 'loupe', 'surprised', 'cheer'];
+const HINT_MOOD = ['ponder', 'loupe', 'point', 'cheer'];
 const KIND_POSE = { photo: 'photo', observe: 'loupe', quiz: 'thinking', count: 'thinking', challenge: 'cheer', imagine: 'wink' };
 function missionVisual(a, step) {
   const p = stepPhoto(step.id);
   const d = stepDetail(step.id) || {};
   if (!p) {
-    return `<div class="visual noimg"><div class="visual-pistou">${guideArt(a, KIND_POSE[step.kind] || 'happy')}</div>
+    return `<div class="visual noimg"><div class="visual-pistou">${guideArt(a, step.timer ? 'run' : KIND_POSE[step.kind] || 'happy')}</div>
       <div class="visual-say"><span class="visual-ico">${icon(KIND_ICON[step.kind])}</span><p>${esc(KIND_TIP[step.kind] || KIND_TIP.observe)}</p></div></div>`;
   }
   if (step.kind === 'quiz' && step.answer !== 'ok') {
@@ -643,7 +741,7 @@ function finalStep(a, step) {
   const hard = a.levels.hard.length > 0;
   const choices = rngOrder(a.seed, 3).map(i => [step.word, ...step.decoys][i]).filter(Boolean);
   return `
-  <div class="guide">${face(a, 'thinking')}<div class="bubble"><b>${esc(a.guide.name)}</b>Vous avez réuni toutes les lettres ! Remettez-les dans l'ordre pour découvrir le mot secret.</div></div>
+  <div class="guide">${face(a, 'whisper')}<div class="bubble"><b>${esc(a.guide.name)}</b>Vous avez réuni toutes les lettres ! Remettez-les dans l'ordre pour découvrir le mot secret.</div></div>
   <article class="mission">
     <div class="band"><span class="k">${icon('lock')}</span><h2>${esc(step.title)}</h2></div>
     <div class="inner">
@@ -691,7 +789,7 @@ function computeStats() {
   const done = doneAdvs();
   const byType = Object.fromEntries(Object.keys(TYPES).map(t => [t, 0]));
   done.forEach(a => byType[a.type]++);
-  return { count: done.length, byType, places: new Set(done.map(a => a.placeId)), facts: factCount(), streak: streak() };
+  return { count: done.length, byType, places: new Set(done.map(a => a.placeId)), facts: factCount(), streak: streak(), mastered: masteredPlaces().size, weekly: weeklyCount() };
 }
 function finishAdventure(a) {
   const levelBefore = levelInfo(totalStars()).cur;
@@ -699,6 +797,10 @@ function finishAdventure(a) {
   state.currentId = null;
   const used = a.steps.map(s => s.id).filter(id => id !== 'final');
   state.history[a.placeId] = [...new Set([...(state.history[a.placeId] || []), ...used])].slice(-14);
+  const masteredBefore = placeProgress(a.placeId).mastered;
+  recordSeen(a, false);
+  a.masteredNow = !masteredBefore && placeProgress(a.placeId).mastered;
+  const wk = checkWeekly(); a.weeklyWon = wk ? wk.text : null;
   const stats = computeStats();
   a.earnedBadges = [];
   for (const b of ALL_BADGES) {
@@ -706,7 +808,7 @@ function finishAdventure(a) {
     try { if (b.cond(stats, a)) { state.badges[b.id] = a.finishedAt; a.earnedBadges.push(b.id); } } catch { /* ignoré */ }
   }
   save();
-  ui.rewardFor = a.id; ui.souvenirURL = null;
+  ui.rewardFor = a.id; ui.souvenirURL = null; ui.souvenirBlob = null;
   go(`#/album/${a.id}`);
   play('applause', { volume: 0.6, delay: 600 });
   setTimeout(confetti, 900);
@@ -718,7 +820,7 @@ function finishAdventure(a) {
 function showLevelUp(lv) {
   play('magic'); play('badge', { delay: 900 });
   const modal = openModal(`<div class="levelup">
-    <div class="levelup-art">${mascot({ hat: 'explorer', mood: 'cheer' })}</div>
+    <div class="levelup-art">${character('pistou', 'trophy')}</div>
     <p class="muted center">Nouveau grade !</p>
     <h1 class="center">${lv.emoji} ${esc(lv.name)}</h1>
     <p class="center">Vos aventures font de vous des explorateurs de plus en plus forts. Continuez !</p>
@@ -755,7 +857,7 @@ function collection() {
       const facts = p.steps.filter(factOf); if (!facts.length) return '';
       const got = facts.filter(st => known[st.id]);
       return `<details class="card savoir" ${got.length ? '' : ''}><summary><span class="place-ico ${got.length === facts.length ? 'done' : ''}">${placeIcon(p.id)}</span><b>${esc(p.name)}</b><span class="pill">${got.length}/${facts.length}</span></summary>
-        ${facts.map(st => known[st.id] ? `<div class="fact-line">${esc(known[st.id].text)}</div>` : `<div class="fact-line locked">${icon('lock', 'ico-pill')} Secret à découvrir sur place…</div>`).join('')}</details>`;
+        ${facts.map(st => known[st.id] ? `<div class="fact-line">${esc(factOf(st) || known[st.id].text)}</div>` : `<div class="fact-line locked">${icon('lock', 'ico-pill')} Secret à découvrir sur place…</div>`).join('')}</details>`;
     }).join('')}`;
   } else if (ui.collTab === 'album') {
     const list = doneAdvs();
@@ -783,9 +885,9 @@ function collection() {
     body = `
     <div class="card stack">
       <div class="row" style="align-items:center"><button class="icon-btn" data-act="cal" data-d="-1" aria-label="Mois précédent">‹</button>
-        <h3 style="flex:1;text-align:center;text-transform:capitalize">${first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</h3>
+        <h3 style="flex:1;text-align:center;text-transform:capitalize">${first.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}</h3>
         <button class="icon-btn" data-act="cal" data-d="1" aria-label="Mois suivant">›</button></div>
-      <div class="cal">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<span class="dow">${d}</span>`).join('')}${cells.join('')}</div>
+      <div class="cal">${(lang === 'en' ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['L', 'M', 'M', 'J', 'V', 'S', 'D']).map(d => `<span class="dow">${d}</span>`).join('')}${cells.join('')}</div>
     </div>
     <p class="muted small center">${monthAdvs.length ? `${monthAdvs.length} aventure${monthAdvs.length > 1 ? 's' : ''} ce mois-ci` : 'Aucune aventure ce mois-ci… pour l\'instant !'}</p>`;
   }
@@ -815,7 +917,9 @@ function albumDetail(r) {
     <div class="word-ribbon">${a.steps.at(-1).word}</div>
     <div class="reward-stats"><span>${icon('star', 'ico-pill')} +${advStars(a)} étoiles</span><span>${icon('chest', 'ico-pill')} +${badges.length} badge${badges.length > 1 ? 's' : ''}</span></div>
     <p class="small">${esc(a.guide.name)} est très fier de vous !</p>
-  </div>` : `
+  </div>
+  ${a.weeklyWon ? `<div class="card weekly done stack"><h3>${icon('flame', 'ico-pill')} Défi de la semaine relevé !</h3><p>${esc(a.weeklyWon)} : <b>+${WEEKLY_REWARD} étoiles bonus</b></p></div>` : ''}
+  ${placeMasteryCard(a.placeId, a.masteredNow)}` : `
   <div class="hero stack"><h1>${esc(a.title)}</h1><p>📍 ${esc(a.placeName)} · ${fmtDate(a.finishedAt)}</p><p>${nameList(a.memberIds)}</p></div>`}
 
   ${badges.length ? `<div class="card stack"><h3>${reward ? 'Nouveaux badges !' : 'Badges gagnés'}</h3>
@@ -828,9 +932,9 @@ function albumDetail(r) {
   <div class="card stack">
     <h3>🖼️ Carte souvenir</h3>
     ${ui.souvenirURL ? `<img class="souvenir-img" src="${ui.souvenirURL}" alt="Carte souvenir de l'aventure">
-      <div class="row"><button class="btn sea" data-act="souvenir-share">📤 Partager</button><a class="btn ghost" href="${ui.souvenirURL}" download="souvenir-${a.id}.png">💾 Enregistrer</a></div>`
+      <div class="row"><button class="btn sea" data-act="souvenir-share" data-id="${a.id}">📤 Partager</button><a class="btn ghost" href="${ui.souvenirURL}" download="souvenir-${a.id}.png">💾 Enregistrer</a></div>`
       : `<p class="muted small">Titre, date, participants, photos et badges réunis sur une jolie carte à garder ou à envoyer aux grands-parents.</p>
-      <button class="btn block" data-act="souvenir" data-id="${a.id}">✨ Créer la carte souvenir</button>`}
+      <div class="row"><button class="btn" data-act="souvenir" data-id="${a.id}">✨ Voir la carte</button><button class="btn sea" data-act="souvenir-share" data-id="${a.id}">📤 Partager</button></div>`}
   </div>
 
   ${photos.length ? `<div class="card stack"><h3>📸 Photos (${photos.length})</h3><div class="photo-grid">${photos.map(id => `<img data-photo="${id}" alt="Photo de l'aventure">`).join('')}</div></div>` : ''}
@@ -845,7 +949,15 @@ async function hydratePhotos() {
   for (const img of document.querySelectorAll('img[data-photo]')) { const u = await photoURL(img.dataset.photo); if (u) img.src = u; else img.remove(); }
   for (const t of document.querySelectorAll('[data-thumb]')) { if (!t.dataset.thumb) continue; const u = await photoURL(t.dataset.thumb); if (u) t.innerHTML = `<img src="${u}" alt="">`; }
 }
-after.aventure = () => hydratePhotos();
+after.aventure = () => {
+  hydratePhotos();
+  const a = currentAdv(); if (!a || !state.settings.autoRead || !voiceSupported()) return;
+  const key = !a.introSeen ? 'intro' : ui.clue ? 'clue' : a.steps[a.pos]?.kind === 'final' ? null : 'mission';
+  const at = location.hash + ':' + a.pos + ':' + !!ui.clue + ':' + (a.steps[a.pos]?.answer === 'ok');
+  if (!key || ui.autoReadAt === at) return;
+  ui.autoReadAt = at; ui.voiceAt = location.hash + ':' + a.pos + ':' + !!ui.clue;
+  setTimeout(() => speak(speechFor(key), key), 350);
+};
 
 // ---------- Écran : Famille ----------
 function family() {
@@ -892,6 +1004,12 @@ function family() {
     <div style="flex:1"><b>Sons et jingles</b><div class="small muted">${soundEnabled() ? 'Activés' : 'Coupés'}</div></div>
     <button class="btn ${soundEnabled() ? 'ghost' : 'sea'}" style="min-height:48px" data-act="sound-toggle">${soundEnabled() ? 'Couper' : 'Activer'}</button>
   </div>
+  ${voiceSupported() ? `<div class="card row" style="align-items:center">
+    <span class="kind-ico">🔊</span>
+    <div style="flex:1"><b>Lecture automatique</b><div class="small muted">Pistou lit chaque mission à voix haute, idéal pour les enfants qui ne lisent pas encore. Le bouton « Écouter » reste toujours disponible.</div></div>
+    <button class="btn ${state.settings.autoRead ? 'ghost' : 'sea'}" style="min-height:48px" data-act="voice-auto">${state.settings.autoRead ? 'Couper' : 'Activer'}</button>
+  </div>` : ''}
+  <div class="card row" style="align-items:center;justify-content:space-between"><b>🌍 ${lang === 'en' ? 'Language' : 'Langue'}</b><div class="lang-switch">${langButtons()}</div></div>
   <div class="card stack">
     <h3>Univers graphique</h3>
     <a class="btn ghost block" href="#/kit">${icon('palette', 'ico-btn')} Bibliothèque visuelle</a>
@@ -1079,6 +1197,13 @@ const actions = {
     modal.querySelector('#am-stop').onclick = () => { a.status = 'abandoned'; state.currentId = null; save(); closeModal(); go('#/accueil'); };
   },
   'coll-tab': d => { ui.collTab = d.id; if (route().path !== 'collection') go('#/collection'); else render(); },
+  lang: d => { if (d.l !== lang) setLang(d.l); },
+  speak: d => {
+    if (speaking() === d.k) { stopVoice(); return; }
+    ui.voiceAt = location.hash + ':' + (currentAdv()?.pos ?? '') + ':' + !!ui.clue;
+    speak(speechFor(d.k), d.k);
+  },
+  'voice-auto': () => { state.settings.autoRead = !state.settings.autoRead; save(); render(); },
   'sound-test': d => { const was = soundEnabled(); setSoundEnabled(true); play(d.k); setSoundEnabled(was); },
   'ready-filter': d => { ui.readyFilter = d.id; render(); },
   ready: d => {
@@ -1091,7 +1216,9 @@ const actions = {
   'map-pin': d => {
     const p = placeById(d.id); const ph = placePhoto(p.id); const done = explored().has(p.id);
     const modal = openModal(`${ph ? photoFig(ph) : `<div class="hero-ico" style="margin:auto">${placeIcon(p.id)}</div>`}
-      <h2>${esc(p.name)}</h2><p class="muted">${p.area}${done ? ' · ✅ déjà exploré' : ' · à découvrir'}${p.indoor ? ' · abrité de la pluie' : ''}</p>
+      <h2>${esc(p.name)}</h2><p class="muted">${p.area}${done ? t(' · ✅ déjà exploré') : t(' · à découvrir')}${p.indoor ? t(' · abrité de la pluie') : ''}</p>
+      ${done ? placeMasteryCard(p.id) : ''}
+      ${p.context ? `<p class="small place-context-text">${esc(p.context)}</p>` : ''}
       ${p.hoursNote ? `<p class="small">🕒 ${esc(p.hoursNote)}</p>` : ''}
       <a class="btn big block" href="#/creer?place=${p.id}">${icon('map', 'ico-btn')} Créer une aventure ici</a>
       <button class="btn ghost block" id="mp-close">Fermer</button>`);
@@ -1106,17 +1233,25 @@ const actions = {
       <p class="center">${when ? `✅ Gagné le ${fmtDate(when)}` : '🔒 Pas encore gagné'}</p>
       <button class="btn ghost block" onclick="this.closest('.modal-back').remove()">Fermer</button>`);
   },
-  'open-album': d => { ui.rewardFor = null; ui.souvenirURL = null; go(`#/album/${d.id}`); },
+  'open-album': d => { ui.rewardFor = null; ui.souvenirURL = null; ui.souvenirBlob = null; go(`#/album/${d.id}`); },
   souvenir: async (d, el) => {
     el.disabled = true; el.textContent = '⏳ Création…';
     const a = state.adventures.find(x => x.id === d.id);
     const blob = await renderSouvenir(a, a.memberIds.map(memberById).filter(Boolean));
     ui.souvenirURL = URL.createObjectURL(blob); ui.souvenirBlob = blob; render();
   },
-  'souvenir-share': async () => {
-    const file = new File([ui.souvenirBlob], 'souvenir-family-explorer.png', { type: 'image/png' });
-    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Souvenir Family Explorer' }); } catch { /* annulé */ } }
-    else toast('Partage indisponible : utilisez « Enregistrer ».');
+  'souvenir-share': async (d) => {
+    const a = state.adventures.find(x => x.id === d.id);
+    if (!ui.souvenirBlob && a) ui.souvenirBlob = await renderSouvenir(a, a.memberIds.map(memberById).filter(Boolean));
+    const url = 'https://drenaud1986.github.io/family-explorer/';
+    const text = a ? t('{} : notre aventure à {} avec Family Explorer ! ⭐ {} étoiles', a.title, a.placeName, a.steps.reduce((n, s) => n + (s.stars || 0), 0)) : t('Notre aventure avec Family Explorer !');
+    const file = ui.souvenirBlob ? new File([ui.souvenirBlob], 'souvenir-family-explorer.png', { type: 'image/png' }) : null;
+    try {
+      if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'Souvenir Family Explorer', text });
+      else if (navigator.share) await navigator.share({ title: 'Souvenir Family Explorer', text, url });
+      else { await navigator.clipboard.writeText(`${text}
+${url}`); toast(t('Message copié : collez-le dans WhatsApp ou vos messages. Utilisez « Enregistrer » pour l’image.')); }
+    } catch (e) { if (e?.name !== 'AbortError') toast('Partage indisponible : utilisez « Enregistrer ».'); }
   },
   replay: d => {
     const a = state.adventures.find(x => x.id === d.id);
@@ -1191,5 +1326,11 @@ if ('serviceWorker' in navigator) {
   document.querySelectorAll('.tabbar a').forEach(a => { const em = a.querySelector('.em'); if (em) em.outerHTML = `<span class="em">${icon(TAB_ICON[a.dataset.tab])}</span>`; });
 }
 setSoundEnabled(state.settings.sound !== false);
+ensureSeen();
+await initLang();
+setVoiceLang(lang);
+watchDOM(document.body);
 render();
+translateDOM(document.body);
 refreshWeather();
+probeNewPoses().then(changed => { if (changed) render(); });

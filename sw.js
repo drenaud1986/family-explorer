@@ -1,5 +1,5 @@
 // Service worker : application disponible hors connexion
-const VERSION = 'fe-v7';
+const VERSION = 'fe-v9';
 const SHELL = `shell-${VERSION}`;
 const RUNTIME = 'runtime-v1';
 const TILES = 'tiles-v1';
@@ -7,7 +7,7 @@ const MAX_TILES = 600;
 
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './css/theme.css',
-  './js/app.js', './js/data.js', './js/data-extra.js', './js/generator.js', './js/store.js', './js/souvenir.js', './js/art.js', './js/photos.js', './js/sounds.js', './js/data-antibes2.js', './js/data-antibes3.js',
+  './js/app.js', './js/data.js', './js/data-extra.js', './js/generator.js', './js/store.js', './js/souvenir.js', './js/art.js', './js/photos.js', './js/sounds.js', './js/data-antibes2.js', './js/data-antibes3.js', './js/data-antibes4.js', './js/voice.js', './js/replay.js', './js/data-antibes5.js', './js/i18n.js', './js/en/ui.js', './js/en/misc.js', './js/en/photos.js', './js/en/places-1.js', './js/en/places-2.js', './js/en/places-3.js', './js/en/places-4.js', './js/en/places-5.js', './js/en/places-6.js', './js/en/places-7.js', './img/logo-fort.png',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png',
 ];
 const EXTRA = [

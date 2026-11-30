@@ -33,9 +33,14 @@ Une PWA doit être servie en **HTTPS**. Déposez le dossier tel quel sur n'impor
 | `js/data-extra.js` | **Contenu ajouté** : 4 lieux (Villa Thuret, parc de la Brague, plage de la Salis, musée Peynet), missions supplémentaires, missions de saison, nouveaux scénarios |
 | `js/data-antibes2.js` | **Contenus de novembre 2026** : 11 nouveaux lieux (empreintes du jazz, Gravette, bastion Saint-Jaume, Saint-Bernardin, bois de la Garoupe, Hartung-Bergman, Posidonia, street art, Tire-Poil, chemin du Calvaire, Vaugrenier), missions ciblées et anecdotes « Le savais-tu ? » |
 | `js/data-antibes3.js` | **Lieux de la 3e vague** : 17 nouveaux lieux (cathédrale, places, squares, parcs, plages, ports, La sChOOl…), découpage Saint-Bernardin / place Nationale, fusions (bastion Saint-André, square Gould, Nomade), suppression de la Fondation Hartung-Bergman |
+| `js/data-antibes4.js` | **Contexte de chaque lieu** (« Le lieu en bref ») et questions ciblées, badges « raisons de revenir » |
+| `js/data-antibes5.js` | **Missions des petits lieux** (squares, parcs, places, chapelles) ; sources dans `recherche/petits-lieux.md` |
+| `js/replay.js` | **Raisons de revenir** : maîtrise de chaque lieu (1 à 3 étoiles, couronne dorée sur la carte), défi de la semaine (+3 étoiles) |
+| `js/voice.js` | **Lecture à voix haute** des missions (voix du téléphone, bouton « Écouter » et lecture automatique dans Famille) |
+| `js/i18n.js`, `js/en/` | **Version anglaise** : choix de la langue sur l'écran de bienvenue et dans Famille ; contenus traduits dans `js/en/places-*.js`, `misc.js`, `photos.js`, interface dans `js/en/ui.js` (phrase française → anglaise) |
 | `js/sounds.js` | **Bruitages et jingles** enregistrés (13 sons, Wikimedia Commons, licences libres), lecture et réglage du son |
 | `css/theme.css` | **Thème v6** (refonte selon la maquette : ciel bleu, boutons jaunes, bulles, écran Aventures, victoire) |
-| `img/pistou/`, `img/badges/` | Illustrations fournies : Pistou (10 poses), Capitaine Barbe-Sel (6 poses), 29 badges découpés des planches |
+| `img/pistou/`, `img/badges/` | Illustrations fournies : Pistou (10 poses), Capitaine Barbe-Sel (6 poses), badges découpés des planches ; nouvelles émotions prévues dans `recherche/brief-illustrations.md` (déposer les fichiers dans `img/pistou/` : ils sont pris en compte automatiquement) découpés des planches |
 | `tools/ImageTool.cs` | Outil de découpe (icône, badges) utilisé depuis PowerShell |
 | `js/art.js` | **Kit graphique** SVG maison : mascotte Pistou (5 expressions, 11 costumes), 52 objets et pictogrammes, médailles, carte au trésor illustrée |
 | `js/photos.js` | **Photothèque** : 57 photos réelles (Wikimedia Commons) avec auteur, licence et source, et les **fiches photographiques des missions** (`STEP_DETAIL` : photo de référence, point du détail, zoom, indices progressifs) |

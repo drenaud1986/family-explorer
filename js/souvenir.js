@@ -1,5 +1,6 @@
 // Carte souvenir : image PNG avec titre, date, participants, photos et badges
 import { photoURL } from './store.js';
+import { t, locale } from './i18n.js';
 import { ALL_BADGES, TYPES } from './data.js';
 import { medal, badgeImage, characterSrc, guideWho } from './art.js';
 const svgImg = svg => loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
@@ -44,13 +45,13 @@ export async function renderSouvenir(adv, members) {
   const body = '"Nunito", system-ui, sans-serif';
   let y = 110;
   ctx.fillStyle = '#E0603A'; ctx.font = `800 30px ${body}`; ctx.textAlign = 'center';
-  ctx.fillText('FAMILY EXPLORER · SOUVENIR D\'AVENTURE', W / 2, y);
+  ctx.fillText(t('FAMILY EXPLORER · SOUVENIR D\'AVENTURE'), W / 2, y);
   y += 78;
   ctx.fillStyle = '#1B2A3A'; ctx.font = `800 68px ${head}`;
   for (const l of wrap(ctx, adv.title, W - 2 * P - 40).slice(0, 2)) { ctx.fillText(l, W / 2, y); y += 72; }
   ctx.font = `700 34px ${body}`; ctx.fillStyle = '#4A5866';
   const d = new Date(adv.finishedAt || Date.now());
-  ctx.fillText(`${adv.placeName} · ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`, W / 2, y + 4);
+  ctx.fillText(`${adv.placeName} · ${d.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })}`, W / 2, y + 4);
   y += 50;
 
   // Photos
@@ -73,7 +74,7 @@ export async function renderSouvenir(adv, members) {
   // Participants
   ctx.fillStyle = '#1B2A3A'; ctx.font = `800 38px ${head}`;
   const names = members.map(m => `${m.avatar} ${m.name}`).join('   ');
-  for (const l of wrap(ctx, names || 'La famille', W - 2 * P).slice(0, 2)) { ctx.fillText(l, W / 2, y); y += 48; }
+  for (const l of wrap(ctx, names || t('La famille'), W - 2 * P).slice(0, 2)) { ctx.fillText(l, W / 2, y); y += 48; }
   y += 10;
 
   // Badges + étoiles
@@ -91,7 +92,7 @@ export async function renderSouvenir(adv, members) {
   }
   const stars = adv.steps.reduce((s, x) => s + (x.stars || 0), 0) + (adv.bonus?.done ? 2 : 0);
   ctx.fillStyle = '#E0A21B'; ctx.font = `800 40px ${head}`;
-  ctx.fillText(`⭐ ${stars} étoiles · Code secret : ${adv.steps.at(-1).word}`, W / 2, Math.min(y + 30, H - 70));
+  ctx.fillText(t('⭐ {} étoiles · Code secret : {}', stars, adv.steps.at(-1).word), W / 2, Math.min(y + 30, H - 70));
 
   return new Promise(res => c.toBlob(res, 'image/png'));
 }

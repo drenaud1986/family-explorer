@@ -142,5 +142,57 @@ public static class ImageTool
         return rects;
     }
 
+    // Rebouche les petits trous transparents fermés (reflets des yeux, dents, intérieur de la bouche)
+    // en les remplissant de blanc. Les zones transparentes reliées au bord de l'image restent transparentes.
+    public static int FillHoles(Bitmap bmp, int maxHole)
+    {
+        int w = bmp.Width, h = bmp.Height;
+        var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+        var px = new int[w * h];
+        System.Runtime.InteropServices.Marshal.Copy(data.Scan0, px, 0, px.Length);
+        Func<int, bool> clear = i => ((px[i] >> 24) & 255) < 200;
+        var outside = new bool[w * h];
+        var q = new Queue<int>();
+        for (int x = 0; x < w; x++) { q.Enqueue(x); q.Enqueue((h - 1) * w + x); }
+        for (int y = 0; y < h; y++) { q.Enqueue(y * w); q.Enqueue(y * w + w - 1); }
+        while (q.Count > 0)
+        {
+            int i = q.Dequeue();
+            if (i < 0 || i >= px.Length || outside[i] || !clear(i)) continue;
+            outside[i] = true;
+            int x = i % w;
+            if (x > 0) q.Enqueue(i - 1);
+            if (x < w - 1) q.Enqueue(i + 1);
+            q.Enqueue(i - w); q.Enqueue(i + w);
+        }
+        // regrouper les trous et ne remplir que les petits
+        var seen = new bool[w * h];
+        int filled = 0;
+        for (int s = 0; s < px.Length; s++)
+        {
+            if (seen[s] || outside[s] || !clear(s)) continue;
+            var region = new List<int>();
+            q.Enqueue(s); seen[s] = true;
+            while (q.Count > 0)
+            {
+                int i = q.Dequeue(); region.Add(i);
+                int x = i % w;
+                int[] nb = { x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w };
+                foreach (int n in nb) if (n >= 0 && n < px.Length && !seen[n] && !outside[n] && clear(n)) { seen[n] = true; q.Enqueue(n); }
+            }
+            if (region.Count > maxHole) continue;
+            foreach (int i in region)
+            {
+                int c = px[i]; double a = ((c >> 24) & 255) / 255.0;
+                int r = (int)(((c >> 16) & 255) * a + 255 * (1 - a)), g = (int)(((c >> 8) & 255) * a + 255 * (1 - a)), b = (int)((c & 255) * a + 255 * (1 - a));
+                px[i] = (255 << 24) | (r << 16) | (g << 8) | b;
+            }
+            filled += region.Count;
+        }
+        System.Runtime.InteropServices.Marshal.Copy(px, 0, data.Scan0, px.Length);
+        bmp.UnlockBits(data);
+        return filled;
+    }
+
     public static void Save(Bitmap bmp, string path) { bmp.Save(path, ImageFormat.Png); }
 }

@@ -1,5 +1,6 @@
 // Générateur d'aventures : lieu + participants + durée + type + météo + heure -> aventure jouable
 import { PLACES, GENERIC_STEPS, BONUS_STEPS, TYPES, WORDS, ROLES } from './data.js';
+import { t } from './i18n.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -119,8 +120,8 @@ export function generate(opts) {
 
   const isAround = opts.placeId === 'autour';
   const place = PLACES.find(p => p.id === (isAround ? opts.nearPlaceId : opts.placeId)) || (isAround ? null : PLACES[0]);
-  const placeName = isAround ? (place ? `autour de ${place.name}` : 'votre quartier') : place.name;
-  const at = place ? place.at : 'dans votre quartier';
+  const placeName = isAround ? (place ? t('autour de {}', place.name) : t('votre quartier')) : place.name;
+  const at = place ? place.at : t('dans votre quartier');
 
   const n = DURATIONS[opts.duration] || 4;
   const now = opts.date ? new Date(opts.date) : new Date();
@@ -145,8 +146,8 @@ export function generate(opts) {
     let kind = s.kind, easy = s.easy, hard = s.hard;
     if (kind === 'photo' && place?.noPhoto) {
       kind = 'observe';
-      easy += ' (Photos souvent interdites ici : décris-le ou dessine-le !)';
-      hard += ' (Photos souvent interdites ici : dessine-le dans ta tête ou sur un carnet.)';
+      easy += ' ' + t('(Photos souvent interdites ici : décris-le ou dessine-le !)');
+      hard += ' ' + t('(Photos souvent interdites ici : dessine-le dans ta tête ou sur un carnet.)');
     }
     const roles = opts.members.length >= 2
       ? opts.members.map((m, j) => ({ memberId: m.id, role: ROLES[(i + j) % roleCount].id }))
@@ -165,7 +166,7 @@ export function generate(opts) {
   const bonusAvail = BONUS_STEPS.filter(b => !(place?.noPhoto && b.kind === 'photo'));
   const bonus = { ...pick(r, bonusAvail), unlockAfter: Math.min(1, steps.length - 2), done: false };
 
-  const title = (theme ? theme.title : pick(r, T.titles)).replace('{place}', place ? place.name : 'votre quartier');
+  const title = (theme ? theme.title : pick(r, T.titles)).replace('{place}', place ? place.name : t('votre quartier'));
   const intro = (theme ? theme.intro : pick(r, T.intros)).replace('{at}', at);
 
   return {
