@@ -2,7 +2,7 @@
 import { MORE_PLACES, MORE_PLACE_STEPS, FACTS, MORE_BADGES } from './data-antibes2.js';
 import { NEW_PLACES, MERGE_STEPS, RENAMES, MOVES, REMOVED_STEPS, REMOVED_PLACES } from './data-antibes3.js';
 import { EXTRA_PLACES, EXTRA_PLACE_STEPS, EXTRA_GENERIC_STEPS, EXTRA_BONUS_STEPS, EXTRA_STORIES, EXTRA_THEMES } from './data-extra.js';
-import { PLACE_CONTEXT, DETAIL_STEPS, REPLAY_BADGES } from './data-antibes4.js';
+import { PLACE_CONTEXT, DETAIL_STEPS, REPLAY_BADGES, EVENT_BADGES } from './data-antibes4.js';
 import { SMALL_STEPS } from './data-antibes5.js';
 
 // Types d'aventure : treasure, detective, nature, photo, challenge, imaginary.
@@ -573,9 +573,9 @@ export const COLLECTIONS = [
   ] },
   { id: 'exceptionnels', name: 'Exceptionnels', emoji: '✨', badges: [
     { id: 'x-halloween', name: 'Citrouille d\'Halloween', emoji: '🎃', desc: 'Une aventure autour d\'Halloween (24 oct. – 2 nov.)', cond: (s, a) => between(new Date(a.finishedAt), 10, 24, 11, 2) },
-    { id: 'x-noel', name: 'Lutin de Noël', emoji: '🎄', desc: 'Une aventure en décembre', cond: (s, a) => new Date(a.finishedAt).getMonth() === 11 },
+    { id: 'x-noel', name: 'Lutin de Noël', emoji: '🎄', desc: 'Une aventure en décembre', cond: (s, a) => a.event === 'noel' || new Date(a.finishedAt).getMonth() === 11 },
     { id: 'x-musique', name: 'Fête de la musique', emoji: '🎶', desc: 'Une aventure le 21 juin', cond: (s, a) => between(new Date(a.finishedAt), 6, 21, 6, 21) },
-    { id: 'x-jazz', name: 'Jazz à Juan', emoji: '🎷', desc: 'Explorer la Pinède en juillet', cond: (s, a) => a.placeId === 'pinede' && new Date(a.finishedAt).getMonth() === 6 },
+    { id: 'x-jazz', name: 'Jazz à Juan', emoji: '🎷', desc: 'Explorer la Pinède en juillet', cond: (s, a) => a.event === 'jazz' || (['pinede', 'jazz'].includes(a.placeId) && new Date(a.finishedAt).getMonth() === 6) },
     { id: 'x-nouvelan', name: 'Bonne année !', emoji: '🎆', desc: 'Une aventure la première semaine de janvier', cond: (s, a) => between(new Date(a.finishedAt), 1, 1, 1, 7) },
     { id: 'x-mimosa', name: 'Fleur de mimosa', emoji: '🌼', desc: 'Une aventure en février, saison du mimosa', cond: (s, a) => new Date(a.finishedAt).getMonth() === 1 },
   ] },
@@ -584,6 +584,7 @@ export const COLLECTIONS = [
 for (const b of MORE_BADGES) COLLECTIONS.find(c => c.id === (b.id.startsWith('n-') ? 'nature' : 'explorateurs')).badges.push(b);
 
 COLLECTIONS.find(c => c.id === 'explorateurs').badges.push(...REPLAY_BADGES);
+COLLECTIONS.find(c => c.id === 'exceptionnels').badges.push(...EVENT_BADGES);
 export const ALL_BADGES = COLLECTIONS.flatMap(c => c.badges.map(b => ({ ...b, collection: c.id })));
 
 export const LEVELS = [

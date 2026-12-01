@@ -6,6 +6,10 @@ import { renderSouvenir } from './souvenir.js';
 import { chest, icon, mascot, medal, guideArt, guideWho, character, CHARACTER_GALLERY, probeNewPoses, treasureMap, MAP_ZONES, PLACE_ICON, TYPE_ICON, KIND_ICON, ROLE_HAT, ICON_NAMES, MOODS, HAT_NAMES, COLLECTION_COLOR } from './art.js';
 import { PHOTOS, placePhoto, stepPhoto, photoURLs, stepDetail, DEFAULT_HINTS } from './photos.js';
 import { ensureSeen, recordSeen, placeProgress, masteredPlaces, placeStarsHtml, weeklyChallenge, checkWeekly, weeklyCount, weeklyBonusStars, WEEKLY_REWARD } from './replay.js';
+import { feedbackForm, bindFeedback } from './feedback.js';
+import { practicalHtml, practicalMini, strollerOK, hasWC, hasPlay } from './practical.js';
+import { activeEvents, upcomingEvents, eventById } from './events.js';
+import { CREATOR } from './config.js';
 import { initLang, translateDOM, watchDOM, t, lang, setLang, locale } from './i18n.js';
 import { voiceSupported, setVoiceLang, speak, stop as stopVoice, speaking, onVoiceChange } from './voice.js';
 import { SOUNDS, play, setSoundEnabled, soundEnabled, preloadSounds, soundURLs } from './sounds.js';
@@ -158,6 +162,53 @@ function placeMasteryCard(id, justMastered = false) {
   return `<div class="mastery ${pr.mastered ? 'gold' : ''}">${placeStarsHtml(pr.stars)}<div><b>${msg}</b><span class="small muted">${pr.seen} / ${pr.total} missions découvertes</span></div></div>`;
 }
 
+// ---------- Filtres des lieux (infos pratiques) ----------
+const PLACE_FILTERS = [['tous', 'Tous'], ['poussette', 'Poussette'], ['wc', '🚻 Toilettes'], ['jeux', '🛝 Aire de jeux'], ['abri', '☔ Abrité']];
+const placeFilterFn = f => p => !f || f === 'tous' ? true : f === 'poussette' ? strollerOK(p.id) : f === 'wc' ? hasWC(p.id) : f === 'jeux' ? hasPlay(p.id) : f === 'abri' ? !!p.indoor : true;
+
+// ---------- Aventures d'événements ----------
+function eventCards(withUpcoming) {
+  const year = new Date().getFullYear();
+  // une fois l’aventure de l’événement jouée cette année, on n’affiche plus le message
+  const act = activeEvents().filter(ev => !doneAdvs().some(a => a.event === ev.id && new Date(a.finishedAt).getFullYear() === year));
+  const cards = act.map(ev => { const ph = placePhoto(ev.place); return `<div class="card event-card stack">
+    <div class="row" style="align-items:center;gap:12px"><span class="event-emoji" aria-hidden="true">${ev.emoji}</span>
+      <div style="flex:1"><span class="small">Événement · ${esc(ev.when)}</span><b>${esc(ev.name)}</b><span class="small">${esc(ev.title)} · ${esc(placeById(ev.place)?.name || '')}</span></div></div>
+    <button class="btn big block" data-act="event" data-id="${ev.id}">${ev.emoji} ${t('Jouer l’aventure de l’événement')}</button>
+  </div>`; }).join('');
+  // les prochains événements ne sont présentés qu’une fois
+  const next = withUpcoming && !state.settings.upcomingSeen ? upcomingEvents() : [];
+  if (next.length) ui.upcomingShown = true;
+  return cards + (next.length ? `<div class="card stack"><h3>📅 Prochains événements</h3>${next.map(ev => `<div class="row" style="align-items:center;gap:10px"><span class="event-emoji small-e" aria-hidden="true">${ev.emoji}</span><div style="flex:1"><b>${esc(ev.name)}</b><div class="small muted">${esc(ev.when)} · ${esc(placeById(ev.place)?.name || '')}</div></div></div>`).join('')}<p class="small muted">Ces aventures spéciales apparaissent aux bonnes dates, avec un badge exceptionnel à gagner.</p></div>` : '');
+}
+
+// ---------- Installation sur le téléphone ----------
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+function installSteps() {
+  return isIOS()
+    ? '<ol class="install-steps"><li>Touchez <b>Partager</b> ⬆️ en bas de Safari.</li><li>Choisissez <b>« Sur l\'écran d\'accueil »</b>.</li><li>Touchez <b>Ajouter</b> : l\'icône du Fort Carré apparaît sur votre téléphone.</li></ol>'
+    : '<ol class="install-steps"><li>Ouvrez le menu du navigateur <b>⋮</b>.</li><li>Choisissez <b>« Installer l\'application »</b> ou <b>« Ajouter à l\'écran d\'accueil »</b>.</li><li>Confirmez : l\'icône du Fort Carré apparaît sur votre téléphone.</li></ol>';
+}
+function installCard() {
+  if (isStandalone()) return '';
+  return `<div class="card install-card stack">
+    <div class="row" style="align-items:center;gap:12px"><img class="install-ico" src="icons/icon-192.png" alt="" width="56" height="56">
+      <div style="flex:1"><h3>📲 Installer l'application</h3><p class="small">Gratuite, sans publicité, elle fonctionne même sans réseau sur les sentiers et dans les musées.</p></div></div>
+    ${installEvent ? '<button class="btn big block" data-act="install">Installer sur mon téléphone</button>' : installSteps()}
+  </div>`;
+}
+function installBanner() {
+  if (isStandalone()) return '';
+  let later = 0; try { later = Number(localStorage.getItem('fe-install-later') || 0); } catch { /* stockage indisponible */ }
+  if (Date.now() - later < 7 * 864e5) return '';
+  return `<div class="card install-card install-banner stack">
+    <div class="row" style="align-items:center;gap:12px"><img class="install-ico" src="icons/icon-192.png" alt="" width="48" height="48">
+      <div style="flex:1"><b>Installez Family Explorer</b><p class="small">Sur l'écran d'accueil, comme une vraie application, même hors connexion.</p></div></div>
+    <div class="row"><button class="btn" data-act="${installEvent ? 'install' : 'install-help'}">📲 Installer</button><button class="btn ghost" data-act="install-later">Plus tard</button></div>
+  </div>`;
+}
+
 // ---------- Langue ----------
 function langButtons() {
   return `<button class="chip ${lang === 'fr' ? 'on' : ''}" data-act="lang" data-l="fr" aria-pressed="${lang === 'fr'}">🇫🇷 Français</button><button class="chip ${lang === 'en' ? 'on' : ''}" data-act="lang" data-l="en" aria-pressed="${lang === 'en'}">🇬🇧 English</button>`;
@@ -253,6 +304,7 @@ function home() {
     <a class="icon-btn gear" href="#/famille" aria-label="Réglages de la famille">⚙️</a>
   </div>
 
+  ${installBanner()}
   ${cur ? `
   <div class="card sun stack">
     <div class="row" style="align-items:center"><div class="cur-char">${guideArt(cur, 'walk')}</div>
@@ -270,6 +322,7 @@ function home() {
     <a class="tile" href="#/collection">${icon('trophy')}<b>Collectionner</b><small>des badges</small></a>
   </div>
 
+  ${eventCards(false)}
   ${weeklyCard()}
   ${dayCard(sug)}
   <div class="row">
@@ -309,11 +362,12 @@ function explorer() {
     : `<div class="chip-row zones">${Object.entries(MAP_ZONES).map(([k, z]) => `<button class="chip" data-act="map-zone" data-z="${k}" aria-pressed="${(ui.mapZone || 'tout') === k}">${z.label}</button>`).join('')}</div>
     <div class="tmap-wrap">${treasureMap(PLACES, ex, ui.mapZone || 'tout', masteredPlaces())}</div><p class="small muted center">Touchez un lieu pour partir à l'aventure. Choisissez un quartier pour zoomer.</p>`}
   <div class="legend"><span><i class="dot done"></i> Exploré (${ex.size})</span><span><i class="dot"></i> À découvrir (${PLACES.length - ex.size})</span></div>
+  <div class="chip-row place-filters" role="group" aria-label="Filtrer les lieux">${PLACE_FILTERS.map(([id, l]) => `<button class="chip" data-act="place-filter" data-id="${id}" aria-pressed="${(ui.placeFilter || 'tous') === id}">${l}</button>`).join('')}</div>
   <div class="stack">
-    ${PLACES.map(p => `
+    ${PLACES.filter(placeFilterFn(ui.placeFilter)).map(p => `
     <div class="card row" style="align-items:center;padding:14px">
       <div class="place-ico ${ex.has(p.id) ? 'done' : ''}">${placeIcon(p.id)}</div>
-      <div style="flex:1"><b>${esc(p.name)}</b><div class="small muted">${p.area}${ex.has(p.id) ? ' · ✅ exploré' : ''}${p.indoor ? ' · ☔ abrité' : ''}</div></div>
+      <div style="flex:1"><b>${esc(p.name)}</b><div class="small muted">${p.area}${ex.has(p.id) ? ' · ✅ exploré' : ''}${p.indoor ? ' · ☔ abrité' : ''}</div>${practicalMini(p.id) ? `<div class="small pr-mini" aria-hidden="true">${practicalMini(p.id)}</div>` : ''}</div>
       <a class="btn sea" style="min-height:48px;padding:8px 16px;font-size:16px" href="#/creer?place=${p.id}" aria-label="Créer une aventure : ${esc(p.name)}">Jouer</a>
     </div>`).join('')}
   </div>`;
@@ -454,7 +508,7 @@ async function doGenerate(seed) {
   const placeKey = nearPlaceId || draft.placeId;
   preview = generate({
     placeId: draft.placeId, nearPlaceId, members, duration: draft.duration, difficulty: draft.difficulty,
-    type: draft.type, weather: draft.weather, hour: hourNow(), seed, history: state.history[placeKey] || [],
+    type: draft.type, weather: draft.weather, hour: hourNow(), seed, history: state.history[placeKey] || [], event: draft.event || null,
   });
   state.settings.duration = draft.duration; state.settings.difficulty = draft.difficulty; save();
   play('magic', { volume: 0.7 });
@@ -474,12 +528,13 @@ function previewScreen() {
   const missions = a.steps.filter(s => s.kind !== 'final');
   return `
   <div class="top"><a class="icon-btn" href="#/creer" aria-label="Modifier">←</a><h2>Votre aventure</h2></div>
-  ${placeHero(a, secret ? 'Mission surprise' : `${T.name}${a.themeName ? ' · ' + a.themeName : ''}`, secret)}
+  ${placeHero(a, secret ? 'Mission surprise' : `${a.eventName || T.name}${a.themeName ? ' · ' + a.themeName : ''}`, secret)}
   <div class="guide">
     ${secret ? `<div class="face art">${mascot({ hat: 'explorer', mood: 'wink', accessory: false })}</div>` : face(a)}
     <div class="bubble parchment"><b>${secret ? 'Personnage mystère' : esc(a.guide.name)}</b>${secret ? 'Le scénario sera révélé une fois sur place. Prêts à être surpris ?' : esc(a.intro)}</div>
   </div>
   ${placeContext(a.placeId)}
+  ${placeById(a.placeId) ? `<div class="card">${practicalHtml(a.placeId)}</div>` : ''}
   <div class="card stack">
     <h3>Les missions</h3>
     <ol class="steps-preview">
@@ -544,12 +599,13 @@ function dayCard(sug) {
 }
 function adventuresScreen() {
   const f = ui.readyFilter || 'toutes';
-  const list = readyList().filter(r => f === 'toutes' || (f === 'courtes' ? r.duration <= 20 : r.cats.includes(f)));
+  const list = readyList().filter(r => f === 'toutes' || (f === 'courtes' ? r.duration <= 20 : f === 'poussette' ? strollerOK(r.id) : r.cats.includes(f)));
   const cur = currentAdv();
   return `
   <div class="top"><h1>Aventures</h1></div>
+  ${eventCards(true)}
   ${cur ? `<a class="card cur-card" href="#/aventure"><div class="cur-char">${guideArt(cur, 'walk')}</div><div style="flex:1"><span class="small muted">Aventure en cours</span><b>${esc(cur.title)}</b><span class="small">Mission ${Math.min(cur.pos + 1, cur.steps.length)} sur ${cur.steps.length}</span></div><span class="ready-go">›</span></a>` : ''}
-  <div class="filters" role="tablist">${[['toutes', 'Toutes'], ['courtes', 'Courtes'], ['nature', 'Nature'], ['culture', 'Culture']].map(([id, l]) => `<button role="tab" aria-selected="${f === id}" data-act="ready-filter" data-id="${id}">${l}</button>`).join('')}</div>
+  <div class="filters" role="tablist">${[['toutes', 'Toutes'], ['courtes', 'Courtes'], ['nature', 'Nature'], ['culture', 'Culture'], ['poussette', 'Poussette']].map(([id, l]) => `<button role="tab" aria-selected="${f === id}" data-act="ready-filter" data-id="${id}">${l}</button>`).join('')}</div>
   <div class="stack">${list.map(readyCard).join('') || '<p class="muted center">Aucune aventure dans cette catégorie.</p>'}</div>
   <a class="btn ghost block" href="#/creer">${icon('map', 'ico-btn')} Créer mon aventure sur mesure</a>`;
 }
@@ -596,7 +652,7 @@ function adventure() {
   // Introduction
   if (!a.introSeen) {
     return `${head}
-    ${placeHero(a, `${TYPES[a.type].name}${a.themeName ? ' · ' + a.themeName : ''}`)}
+    ${placeHero(a, `${a.eventName || TYPES[a.type].name}${a.themeName ? ' · ' + a.themeName : ''}`)}
     <div class="story parchment">
       <div class="story-art">${guideArt(a, a.type === 'treasure' ? 'map' : 'story')}</div>
       <div class="stack"><b class="story-name">${esc(a.guide.name)}</b><p>${esc(a.intro)}</p>${speakBtn('intro')}<p class="small">Chaque mission réussie vous donne une <b>lettre du code secret</b> !</p></div>
@@ -949,6 +1005,7 @@ async function hydratePhotos() {
   for (const img of document.querySelectorAll('img[data-photo]')) { const u = await photoURL(img.dataset.photo); if (u) img.src = u; else img.remove(); }
   for (const t of document.querySelectorAll('[data-thumb]')) { if (!t.dataset.thumb) continue; const u = await photoURL(t.dataset.thumb); if (u) t.innerHTML = `<img src="${u}" alt="">`; }
 }
+after.aventures = () => { if (ui.upcomingShown && !state.settings.upcomingSeen) { state.settings.upcomingSeen = true; save(); } };
 after.aventure = () => {
   hydratePhotos();
   const a = currentAdv(); if (!a || !state.settings.autoRead || !voiceSupported()) return;
@@ -966,6 +1023,7 @@ function family() {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   return `
   <div class="top"><h1>Famille</h1></div>
+  ${installCard()}
   <div class="card stack">
     <div class="field"><label for="fam-name">Nom de la famille</label>
       <input id="fam-name" class="input" value="${esc(state.family.name)}" placeholder="Ex. : Les Martin" data-bind="family-name"></div>
@@ -987,10 +1045,6 @@ function family() {
     <div class="stat"><b>${st.places.size}/${PLACES.length}</b><span>lieux explorés</span></div>
   </div>
   ${st.count ? `<div class="card stack"><h3>Types préférés</h3>${Object.entries(st.byType).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).map(([t, v]) => `<div class="row" style="justify-content:space-between"><span>${TYPES[t].emoji} ${TYPES[t].name}</span><b>${v}</b></div>`).join('')}</div>` : ''}
-
-  ${!standalone ? `<div class="card sun stack"><h3>📲 Installer l'application</h3>
-    ${installEvent ? '<p class="small">Ajoutez Family Explorer à l\'écran d\'accueil pour l\'utiliser comme une vraie application, même hors connexion.</p><button class="btn sea block" data-act="install">Installer</button>'
-      : ios ? '<p class="small">Sur iPhone : touchez <b>Partager</b> ⬆️ puis <b>« Sur l\'écran d\'accueil »</b>.</p>' : '<p class="small">Dans le menu du navigateur, choisissez <b>« Installer l\'application »</b> ou <b>« Ajouter à l\'écran d\'accueil »</b>.</p>'}</div>` : ''}
 
   <div class="card stack">
     <h3>💾 Sauvegarde</h3>
@@ -1015,7 +1069,12 @@ function family() {
     <a class="btn ghost block" href="#/kit">${icon('palette', 'ico-btn')} Bibliothèque visuelle</a>
     <a class="btn ghost block" href="#/credits">${icon('scroll', 'ico-btn')} Crédits photos, sons et licences</a>
   </div>
-  <p class="muted small center">Family Explorer · Antibes & Juan-les-Pins<br>Météo : Open-Meteo · Carte : © OpenStreetMap · Photos : Wikimedia Commons</p>`;
+  <div class="card stack feedback-card">
+    <h3>💬 Votre avis compte</h3>
+    <p class="small muted">Un bug, une idée d'amélioration, une question ou un savoir à ajouter sur un lieu ? Écrivez au créateur de l'application.</p>
+    <button class="btn sea block" data-act="feedback">✉️ Donner mon avis</button>
+  </div>
+  <p class="muted small center">Family Explorer · Antibes & Juan-les-Pins<br>Application créée par <b>${esc(CREATOR)}</b><br>Météo : Open-Meteo · Carte : © OpenStreetMap · Photos : Wikimedia Commons</p>`;
 }
 
 function memberForm(m, ctx) {
@@ -1090,6 +1149,7 @@ function creditsScreen() {
   return `
   <div class="top"><a class="icon-btn" href="#/famille" aria-label="Retour">←</a><h1>Crédits</h1></div>
   <div class="card stack small">
+    <p><b>Création de l'application</b> : ${esc(CREATOR)}</p>
     <p><b>Illustrations</b> : icône, Pistou, Capitaine Barbe-Sel et badges illustrés fournis par Family Explorer ; objets, pictogrammes, badges dessinés et carte au trésor : créations originales Family Explorer.</p>
     <p><b>Photographies et sons</b> : Wikimedia Commons, sous licences libres. Merci aux photographes et preneurs de son !</p>
   </div>
@@ -1131,7 +1191,7 @@ const actions = {
     draft = { placeId: sug.place.id, memberIds: state.family.members.map(m => m.id), duration: state.settings.duration || 45, difficulty: state.settings.difficulty || 'auto', type: 'surprise', weather: weatherKind() };
     doGenerate();
   },
-  'd-set': d => { draft[d.k] = d.k === 'duration' ? Number(d.v) : d.v; render(); },
+  'd-set': d => { draft[d.k] = d.k === 'duration' ? Number(d.v) : d.v; if (['placeId', 'type'].includes(d.k)) delete draft.event; render(); },
   'd-member': d => { const s = new Set(draft.memberIds); s.has(d.id) ? s.delete(d.id) : s.add(d.id); draft.memberIds = state.family.members.map(m => m.id).filter(id => s.has(id)); render(); },
   generate: () => doGenerate(),
   reroll: () => { preview = null; doGenerate(); },
@@ -1206,6 +1266,12 @@ const actions = {
   'voice-auto': () => { state.settings.autoRead = !state.settings.autoRead; save(); render(); },
   'sound-test': d => { const was = soundEnabled(); setSoundEnabled(true); play(d.k); setSoundEnabled(was); },
   'ready-filter': d => { ui.readyFilter = d.id; render(); },
+  'place-filter': d => { ui.placeFilter = d.id; render(); },
+  event: d => {
+    const ev = eventById(d.id); if (!ev) return;
+    draft = { placeId: ev.place, memberIds: state.family.members.map(m => m.id), duration: 45, difficulty: state.settings.difficulty || 'auto', type: ev.type, weather: weatherKind(), event: ev.id };
+    doGenerate();
+  },
   ready: d => {
     const r = readyList().find(x => x.id === d.id); if (!r) return;
     draft = { placeId: r.id, memberIds: state.family.members.map(m => m.id), duration: r.duration, difficulty: state.settings.difficulty || 'auto', type: r.type, weather: weatherKind() };
@@ -1220,6 +1286,7 @@ const actions = {
       ${done ? placeMasteryCard(p.id) : ''}
       ${p.context ? `<p class="small place-context-text">${esc(p.context)}</p>` : ''}
       ${p.hoursNote ? `<p class="small">🕒 ${esc(p.hoursNote)}</p>` : ''}
+      ${practicalHtml(p.id)}
       <a class="btn big block" href="#/creer?place=${p.id}">${icon('map', 'ico-btn')} Créer une aventure ici</a>
       <button class="btn ghost block" id="mp-close">Fermer</button>`);
     modal.querySelector('#mp-close').onclick = closeModal;
@@ -1268,6 +1335,9 @@ ${url}`); toast(t('Message copié : collez-le dans WhatsApp ou vos messages. Uti
       state.adventures = state.adventures.filter(x => x.id !== d.id); save(); closeModal(); go('#/collection');
     };
   },
+  feedback: () => { const m = openModal(feedbackForm()); bindFeedback(m, { toast, close: closeModal }); translateDOM(m.parentNode); },
+  'install-help': () => { const m = openModal(`<h2>📲 Installer l'application</h2>${installSteps()}<button class="btn big block" id="ih-ok">J'ai compris</button>`); m.querySelector('#ih-ok').onclick = closeModal; },
+  'install-later': () => { try { localStorage.setItem('fe-install-later', String(Date.now())); } catch { /* ignoré */ } render(); },
   install: async () => { if (!installEvent) return; installEvent.prompt(); await installEvent.userChoice; installEvent = null; render(); },
   export: async () => {
     toast('⏳ Préparation de la sauvegarde…');
@@ -1313,7 +1383,8 @@ document.addEventListener('change', async e => {
   }
 });
 
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if (route().path === 'famille') render(); });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if (['famille', 'accueil'].includes(route().path)) render(); });
+window.addEventListener('appinstalled', () => { installEvent = null; toast('📲 Application installée !'); render(); });
 window.addEventListener('online', () => { refreshWeather(); render(); });
 window.addEventListener('offline', () => render());
 

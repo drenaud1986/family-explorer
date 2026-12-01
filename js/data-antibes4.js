@@ -180,3 +180,9 @@ export const REPLAY_BADGES = [
   { id: 'w-5', name: 'Champion de la semaine', emoji: '🎯', desc: 'Relever 5 défis de la semaine', cond: s => (s.weekly || 0) >= 5 },
   { id: 'w-15', name: 'Légende des défis', emoji: '🏆', desc: 'Relever 15 défis de la semaine', cond: s => (s.weekly || 0) >= 15 },
 ];
+
+// Badges des aventures d'événements (collection « Exceptionnels »)
+export const EVENT_BADGES = [
+  { id: 'x-coulheures', name: 'Artiste de l’automne', emoji: '🎨', desc: 'Jouer l’aventure du festival Coul’Heures d’Automne (octobre)', cond: (s, a) => a.event === 'coulheures' },
+  { id: 'x-printanieres', name: 'Fleur des Printanières', emoji: '🌼', desc: 'Jouer l’aventure des Printanières d’Estagnol (mai)', cond: (s, a) => a.event === 'printanieres' },
+];

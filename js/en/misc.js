@@ -174,10 +174,12 @@ export const BADGES = {
   'w-1': ['Challenge met', 'Complete a weekly challenge'],
   'w-5': ['Champion of the week', 'Complete 5 weekly challenges'],
   'w-15': ['Challenge legend', 'Complete 15 weekly challenges'],
+  'x-coulheures': ['Autumn artist', 'Play the Coul’Heures d’Automne festival adventure (October)'],
+  'x-printanieres': ['Printanières flower', 'Play the Printanières d’Estagnol adventure (May)'],
   'x-halloween': ['Halloween pumpkin', 'An adventure around Halloween (24 Oct – 2 Nov)'],
   'x-noel': ['Christmas elf', 'An adventure in December'],
   'x-musique': ['Fête de la Musique', 'An adventure on 21 June'],
-  'x-jazz': ['Jazz à Juan', 'Explore the Pinède in July'],
+  'x-jazz': ['Jazz à Juan', 'Explore the Pinède in July, or play the Jazz à Juan adventure'],
   'x-nouvelan': ['Happy New Year!', 'An adventure in the first week of January'],
   'x-mimosa': ['Mimosa flower', 'An adventure in February, mimosa season'],
 };

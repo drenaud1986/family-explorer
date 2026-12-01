@@ -267,3 +267,30 @@ img.char { display: block; max-width: 100%; height: auto; user-select: none; -we
 .lang-switch { display: flex; gap: 6px; justify-content: flex-end; }
 .lang-switch .chip { min-height: 36px; padding: 4px 12px; font-size: 14px; }
 .lang-switch .chip.on { background: #2F8FE0; color: #fff; border-color: #2F8FE0; }
+
+/* Installation et retour d'expérience */
+.install-card { border: 3px solid #2F8FE0; background: linear-gradient(135deg, #E3F2FF, #fff); }
+.install-card h3 { margin: 0 0 2px; }
+.install-card p { margin: 0; }
+.install-ico { border-radius: 14px; box-shadow: 0 3px 0 rgba(18, 48, 90, .18); flex: none; }
+.install-steps { margin: 4px 0 0; padding-left: 22px; line-height: 1.6; }
+.feedback-card { border: 3px dashed #F5C23C; }
+.modal select.input { appearance: auto; }
+.modal [hidden] { display: none !important; }
+
+/* Infos pratiques */
+.practical { text-align: left; margin: 8px 0; }
+.practical h3 { margin: 0 0 6px; }
+.practical-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.practical .pr { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; background: #F2F7FC; text-align: center; font-size: 11px; line-height: 1.2; }
+.practical .pr-e { font-size: 22px; }
+.practical .pr b { font-size: 11px; }
+.practical .pr.ok { background: #E4F7E0; } .practical .pr.mid { background: #FFF3C8; } .practical .pr.no { background: #FDE4DF; } .practical .pr.unk { background: #EEF1F5; color: #5b6b7d; }
+.practical p { margin: 6px 0 0; }
+.pr-mini { margin-top: 2px; letter-spacing: 2px; }
+.place-filters { margin: 4px 0 10px; }
+/* Aventures d'événements */
+.event-card { border: 3px solid #E0603A; background: linear-gradient(135deg, #FFE9DF, #fff); }
+.event-card .row > div { display: flex; flex-direction: column; }
+.event-emoji { font-size: 40px; line-height: 1; }
+.event-emoji.small-e { font-size: 26px; }

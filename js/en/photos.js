@@ -39,6 +39,7 @@ export const DETAIL = {
   'bo-pont': ['An old stone bridge in the countryside…', 'It was built by the Romans', 'A bridge of the Bouillide aqueduct'],
 };
 export const PHOTOS = {
+  albert1: { title: 'The Square Albert-Ier and its pools' }, brague: { title: 'The Brague river in the departmental park' }, 'jazz-boulevard': { title: 'Boulevard Édouard-Baudoin, Juan-les-Pins' }, 'palais-congres': { title: 'A detail of the Palais des Congrès' },
   'fc-mer': { title: 'The Fort Carré seen from the sea' }, 'porte-marine': { title: 'The rampart gate to the harbour' }, 'fc-aerien': { title: 'The Fort Carré seen from the sky' },
   exflora: { title: 'The entrance to Exflora Park' }, port: { title: 'Port Vauban' }, 'va-ruelle': { title: 'A street in Old Antibes' }, 'va-arches': { title: 'Arches in the old town' },
   pinede: { title: 'The pines of the Square Gould, Juan-les-Pins' }, nomade: { title: 'The Nomad by Jaume Plensa' }, phare: { title: 'The Garoupe lighthouse' },

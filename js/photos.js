@@ -1,6 +1,6 @@
 // Family Explorer — photographies réelles (Wikimedia Commons, licences libres).
 // Chaque photo garde son auteur, sa licence et sa page source : affichés sous l'image et dans la page Crédits.
-// Les images sont chargées depuis Wikimedia (pas de copie locale) puis gardées en cache pour le hors-connexion.
+// Copies allégées (720 px) dans img/photos/, pour le hors-connexion ; « remote » garde l’adresse d’origine sur Wikimedia.
 
 export const PHOTOS = {
   "fc-mer": {
@@ -601,6 +601,52 @@ export const PHOTOS = {
 // focus : point du détail à chercher, en % de la largeur et de la hauteur de la photo (zoom-indice).
 // zoom  : grossissement du zoom. hints : texte des indices progressifs (flou → net → zoom).
 const H = (a, b, c, d) => [a, b, c, d];
+// Photos ajoutées le 1er décembre 2026 pour les lieux qui n’en avaient pas
+Object.assign(PHOTOS, {
+  "albert1": {
+    "title": "Le square Albert-Ier et ses bassins",
+    "place": "albert1",
+    "src": "https://commons.wikimedia.org/wiki/Special:FilePath/Antibes_-_Boulevard_Mar%C3%A9chal_Leclerc_-_View_SE_I.jpg",
+    "author": "Txllxt TxllxT",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Antibes_-_Boulevard_Mar%C3%A9chal_Leclerc_-_View_SE_I.jpg"
+  },
+  "brague": {
+    "title": "La rivière Brague dans le parc départemental",
+    "place": "brague",
+    "src": "https://commons.wikimedia.org/wiki/Special:FilePath/Parc_departamentale_de_la_Brague,_Biot_-_panoramio.jpg",
+    "author": "Денисище",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Parc_departamentale_de_la_Brague,_Biot_-_panoramio.jpg"
+  },
+  "jazz-boulevard": {
+    "title": "Le boulevard Édouard-Baudoin, à Juan-les-Pins",
+    "place": "jazz",
+    "src": "https://commons.wikimedia.org/wiki/Special:FilePath/Juan-Les-Pins_-_Boulevard_%C3%89douard_Baudoin_-_View_West.jpg",
+    "author": "Txllxt TxllxT",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Juan-Les-Pins_-_Boulevard_%C3%89douard_Baudoin_-_View_West.jpg"
+  },
+  "palais-congres": {
+    "title": "Un détail du Palais des Congrès",
+    "place": "palais-congres",
+    "src": "https://commons.wikimedia.org/wiki/Special:FilePath/D%C3%A9tail_du_palais_des_congr%C3%A8s_dAntibes_(PTX2569).jpg",
+    "author": "Lucas Tabary-Maujean",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:D%C3%A9tail_du_palais_des_congr%C3%A8s_dAntibes_(PTX2569).jpg"
+  }
+});
+// Photos déjà présentes réutilisées pour d’autres lieux
+PHOTOS.calvaire.places = ['bois-garoupe'];
+PHOTOS.posidonie.places = ['posidonia'];
+
+// Photos servies depuis l’application (fonctionne sans réseau)
+for (const [id, ph] of Object.entries(PHOTOS)) { ph.remote = ph.src; ph.src = `img/photos/${id}.jpg`; }
+
 export const STEP_DETAIL = {
   // Vieil Antibes
   'va-ruelle': { photo: 'va-ruelle', hints: H('Une rue très, très étroite…', 'Les murs sont si proches qu\'on pourrait presque les toucher', 'Une ruelle du Vieil Antibes : cherche la même autour de toi') },
@@ -714,6 +760,6 @@ export const DEFAULT_HINTS = [
 ];
 export const stepDetail = stepId => STEP_DETAIL[stepId] || null;
 
-export const placePhoto = placeId => Object.values(PHOTOS).find(p => p.place === placeId) || null;
+export const placePhoto = placeId => Object.values(PHOTOS).find(p => p.place === placeId) || Object.values(PHOTOS).find(p => p.places?.includes(placeId)) || null;
 export const stepPhoto = stepId => PHOTOS[STEP_PHOTOS[stepId]] || null;
 export const photoURLs = (placeId, stepIds = []) => [placePhoto(placeId), ...stepIds.map(stepPhoto)].filter(Boolean).map(p => p.src);

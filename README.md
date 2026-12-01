@@ -38,6 +38,11 @@ Une PWA doit être servie en **HTTPS**. Déposez le dossier tel quel sur n'impor
 | `js/replay.js` | **Raisons de revenir** : maîtrise de chaque lieu (1 à 3 étoiles, couronne dorée sur la carte), défi de la semaine (+3 étoiles) |
 | `js/voice.js` | **Lecture à voix haute** des missions (voix du téléphone, bouton « Écouter » et lecture automatique dans Famille) |
 | `js/i18n.js`, `js/en/` | **Version anglaise** : choix de la langue sur l'écran de bienvenue et dans Famille ; contenus traduits dans `js/en/places-*.js`, `misc.js`, `photos.js`, interface dans `js/en/ui.js` (phrase française → anglaise) |
+| `js/config.js` | **Réglages du créateur** : nom affiché en crédit et adresse qui reçoit les retours d'expérience |
+| `js/feedback.js` | **Retour d'expérience** (Famille › Donner mon avis) : formulaire guidé (type, écran, lieu, mission) qui prépare un e-mail ou copie le message |
+| `js/practical.js` | **Infos pratiques** par lieu (poussette, toilettes, point d'eau, ombre, aire de jeux) et filtres ; valeurs indicatives, null = à vérifier |
+| `js/events.js` | **Aventures d'événements** datées (Jazz à Juan, Coul'Heures d'Automne, Printanières d'Estagnol, Noël), en français et en anglais |
+| `img/photos/` | **Photos hors connexion** : copies de 720 px des photos Wikimedia (crédits inchangés), mises en cache par le service worker |
 | `js/sounds.js` | **Bruitages et jingles** enregistrés (13 sons, Wikimedia Commons, licences libres), lecture et réglage du son |
 | `css/theme.css` | **Thème v6** (refonte selon la maquette : ciel bleu, boutons jaunes, bulles, écran Aventures, victoire) |
 | `img/pistou/`, `img/badges/` | Illustrations fournies : Pistou (10 poses), Capitaine Barbe-Sel (6 poses), badges découpés des planches ; nouvelles émotions prévues dans `recherche/brief-illustrations.md` (déposer les fichiers dans `img/pistou/` : ils sont pris en compte automatiquement) découpés des planches |
@@ -78,4 +83,4 @@ Pour ajouter une photo : choisir un fichier sous licence libre sur Wikimedia Com
 - Météo : [Open-Meteo](https://open-meteo.com) (sans clé), pour Antibes uniquement ; la position n'est jamais envoyée.
 - Carte : Leaflet + tuiles © OpenStreetMap (nécessite internet ; les tuiles vues sont gardées en cache).
 - Polices : Google Fonts (Baloo 2, Nunito).
-- Photos : vignettes chargées depuis Wikimedia Commons, préchargées au lancement d'une aventure et gardées en cache pour le hors-connexion.
+- Photos : copies allégées dans img/photos/ (licences libres de Wikimedia Commons), téléchargées en arrière-plan à l'installation pour le hors-connexion.

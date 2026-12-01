@@ -108,6 +108,7 @@ const BADGE_ICON = {
   's-printemps': 'flower', 's-ete': 'sun', 's-automne': 'leaf', 's-hiver': 'snowflake', 's-pluie': 'umbrella',
   'm-1': 'crown', 'm-5': 'crown', 'm-15': 'crown', 'w-1': 'flame', 'w-5': 'flame', 'w-15': 'trophy',
   'e-1': 'boot', 'e-5': 'backpack', 'e-10': 'crown', 'e-types': 'puzzle', 'e-equipe': 'heart', 'e-surprise': 'chest', 'e-bonus': 'gem', 'e-lieux': 'map', 'e-20': 'trophy', 'e-tous': 'compass', 'e-savoir': 'book', 'e-serie': 'flame', 'n-gardien': 'pine',
+  'x-coulheures': 'palette', 'x-printanieres': 'flower',
   'x-halloween': 'pumpkin', 'x-noel': 'tree', 'x-musique': 'note', 'x-jazz': 'note', 'x-nouvelan': 'star', 'x-mimosa': 'sun',
 };
 export const COLLECTION_COLOR = { quartiers: C.sea, nature: C.leaf, histoire: C.wood, saisons: C.terra, explorateurs: '#E0A21B', exceptionnels: '#8E5BB5' };

@@ -1,6 +1,7 @@
 // Générateur d'aventures : lieu + participants + durée + type + météo + heure -> aventure jouable
 import { PLACES, GENERIC_STEPS, BONUS_STEPS, TYPES, WORDS, ROLES } from './data.js';
 import { t } from './i18n.js';
+import { eventById } from './events.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -68,6 +69,7 @@ function scoreStep(step, ctx, r) {
   let s = 1 + r() * 2.5;
   if (step.types?.includes(ctx.type)) s += 4;
   if (step.local) s += 5; // priorité aux missions propres au lieu
+  if (step.event) s += 30; // missions de l'événement en tête
   if (ctx.history.has(step.id)) s -= 4; // rejouable : on évite les missions déjà faites ici
   if (step.coop && ctx.memberCount >= 2) s += 1;
   if (step.seasons || step.months) s += 1; // missions de saison mises en avant
@@ -87,7 +89,7 @@ function selectSteps(pool, n, ctx, r) {
       return { st, s };
     }).sort((a, b) => b.s - a.s);
     const top = scored.slice(0, 3);
-    const choice = pick(r, top).st;
+    const choice = scored[0].st.event ? scored[0].st : pick(r, top).st; // les missions de l'événement passent toujours
     chosen.push(choice);
     kindCount[choice.kind] = (kindCount[choice.kind] || 0) + 1;
     remaining = remaining.filter(x => x.id !== choice.id);
@@ -115,8 +117,9 @@ export function generate(opts) {
   const surprise = opts.type === 'surprise';
   const type = surprise ? pick(r, Object.keys(TYPES)) : opts.type;
   const T = TYPES[type];
-  const theme = T.themes ? pick(r, T.themes) : null;
-  const guide = theme ? theme.guide : T.guide;
+  const evGuide = opts.event ? eventById(opts.event)?.guide : null;
+  const theme = !opts.event && T.themes ? pick(r, T.themes) : null;
+  const guide = evGuide || (theme ? theme.guide : T.guide) || { name: 'Pistou', emoji: '🦊' };
 
   const isAround = opts.placeId === 'autour';
   const place = PLACES.find(p => p.id === (isAround ? opts.nearPlaceId : opts.placeId)) || (isAround ? null : PLACES[0]);
@@ -127,7 +130,9 @@ export function generate(opts) {
   const now = opts.date ? new Date(opts.date) : new Date();
   const ctx = { type, weather: opts.weather, history: new Set(opts.history || []), memberCount: opts.members.length, season: seasonOf(now), month: now.getMonth() + 1 };
 
+  const ev = opts.event ? eventById(opts.event) : null;
   let pool = [
+    ...(ev ? ev.steps.map(s => ({ ...s, event: true })) : []),
     ...(place ? place.steps.map(s => ({ ...s, local: true })) : []),
     ...GENERIC_STEPS,
   ].filter(s => fits(s, ctx));
@@ -166,11 +171,11 @@ export function generate(opts) {
   const bonusAvail = BONUS_STEPS.filter(b => !(place?.noPhoto && b.kind === 'photo'));
   const bonus = { ...pick(r, bonusAvail), unlockAfter: Math.min(1, steps.length - 2), done: false };
 
-  const title = (theme ? theme.title : pick(r, T.titles)).replace('{place}', place ? place.name : t('votre quartier'));
-  const intro = (theme ? theme.intro : pick(r, T.intros)).replace('{at}', at);
+  const title = (ev ? ev.title : theme ? theme.title : pick(r, T.titles)).replace('{place}', place ? place.name : t('votre quartier'));
+  const intro = (ev ? ev.intro : theme ? theme.intro : pick(r, T.intros)).replace('{at}', at);
 
   return {
-    seed, type, theme: theme?.id || null, themeName: theme?.name || null, surprise,
+    seed, type, event: ev?.id || null, eventName: ev ? `${ev.emoji} ${ev.name}` : null, theme: theme?.id || null, themeName: theme?.name || null, surprise,
     placeId: isAround ? (place?.id || 'autour') : place.id, around: isAround, placeName,
     title, intro, guide, lines: T.lines,
     duration: opts.duration, difficulty: opts.difficulty, weather: opts.weather, hour: opts.hour,
