@@ -356,11 +356,12 @@ const COLL_SKY = { quartiers: ['#5FB6F0', '#CDEBFB'], nature: ['#5FC07A', '#D8F2
   explorateurs: ['#F5C23C', '#FFF1C2'], exceptionnels: ['#A77BD8', '#EADCF8'] };
 const escX = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
-function styledBadge(badgeId, collection, cls = '', size) {
+function styledBadge(badgeId, collection, cls = '', size, opts = {}) {
   const b = ALL_BADGES.find(x => x.id === badgeId);
   const placeId = badgeId.startsWith('q-') ? badgeId.slice(2) : null;
   const place = placeId ? PLACES.find(p => p.id === placeId) : null;
-  const photo = placeId ? placePhoto(placeId) : null;
+  // opts.photo === false : pas de photo externe (carte souvenir dessinée sur un canvas, qui ne charge pas les images liées)
+  const photo = placeId && opts.photo !== false ? placePhoto(placeId) : null;
   const title = place ? place.name.replace(/ – .*$/, '').replace(/ & .*$/, '').replace(/^Le street art.*/, 'Street art') : (b?.name || 'Badge');
   const [c1, c2] = COLL_SKY[collection] || COLL_SKY.quartiers;
   const uid = 'bd-' + badgeId.replace(/[^a-z0-9-]/gi, '');
@@ -397,8 +398,8 @@ function styledBadge(badgeId, collection, cls = '', size) {
 </svg>`;
 }
 
-export function medal(badgeId, collection, cls = '', size) {
+export function medal(badgeId, collection, cls = '', size, opts = {}) {
   const img = badgeImage(badgeId);
   if (img) return `<img class="medal badge-img ${cls}" src="${img}" alt="" draggable="false" ${size ? `width="${size}"` : ''}>`;
-  return styledBadge(badgeId, collection, cls, size);
+  return styledBadge(badgeId, collection, cls, size, opts);
 }

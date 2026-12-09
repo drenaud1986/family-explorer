@@ -83,7 +83,7 @@ export async function renderSouvenir(adv, members) {
     ctx.font = `76px ${body}`;
     const step = Math.min(130, (W - 2 * P) / badges.length);
     const x0 = W / 2 - (step * (badges.length - 1)) / 2;
-    const imgs2 = await Promise.all(badges.map(b => badgeImage(b.id) ? loadImg(badgeImage(b.id)) : svgImg(medal(b.id, b.collection, '', 100))));
+    const imgs2 = await Promise.all(badges.map(b => badgeImage(b.id) ? loadImg(badgeImage(b.id)) : svgImg(medal(b.id, b.collection, '', 100, { photo: false }))));
     imgs2.forEach((im, i) => im && ctx.drawImage(im, x0 + i * step - 46, y - 10, 92, 101));
     y += 96;
     ctx.font = `700 28px ${body}`; ctx.fillStyle = '#4A5866';
