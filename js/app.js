@@ -1,7 +1,7 @@
 // Family Explorer — application (routeur, écrans, déroulé des aventures)
 import { PLACES, TYPES, ROLES, COLLECTIONS, ALL_BADGES, LEVELS, AVATARS, WEATHER, KIND_LABEL } from './data.js';
 import { generate, suggest, nearestPlace, warningsFor, levelFor, computeLevels, rng } from './generator.js';
-import { state, save, uid, putPhoto, deletePhoto, photoURL, resizeImage, requestPersistence, exportBackup, readBackup, applyBackup, keepPrevious, replaceState, pruneAdventures } from './store.js';
+import { state, save, uid, putPhoto, deletePhoto, photoURL, resizeImage, requestPersistence, exportBackup, readBackup, applyBackup, keepPrevious, replaceState, pruneAdventures, eraseAll } from './store.js';
 import { renderSouvenir } from './souvenir.js';
 import { chest, icon, mascot, medal, guideArt, guideWho, character, CHARACTER_GALLERY, probeNewPoses, treasureMap, MAP_ZONES, PLACE_ICON, TYPE_ICON, KIND_ICON, ROLE_HAT, ICON_NAMES, MOODS, HAT_NAMES, COLLECTION_COLOR } from './art.js';
 import { PHOTOS, placePhoto, stepPhoto, photoURLs, stepDetail, DEFAULT_HINTS } from './photos.js';
@@ -1433,7 +1433,7 @@ ${url}`); toast(t('Message copié : collez-le dans WhatsApp ou vos messages. Uti
       <button class="btn danger block" id="rs-yes">Tout effacer définitivement</button><button class="btn ghost block" id="rs-no">Annuler</button>`);
     modal.querySelector('#rs-no').onclick = closeModal;
     modal.querySelector('#rs-yes').onclick = async () => {
-      keepPrevious(); indexedDB.deleteDatabase('family-explorer-photos'); replaceState({}); closeModal(); location.replace(location.pathname + '#/bienvenue');
+      indexedDB.deleteDatabase('family-explorer-photos'); eraseAll(); closeModal(); location.replace(location.pathname + '#/bienvenue');
     };
   },
 };

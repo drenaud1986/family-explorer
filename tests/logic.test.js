@@ -135,3 +135,17 @@ test('le ménage utilise la date de création quand l’abandon n’est pas dat�
   const s = { adventures: [adv('legacy', 'abandoned', { createdAt: ago(60) })], currentId: null };
   assert.equal(pruneAdventures(s, NOW), 1);
 });
+
+// ---------- Corrections après la relecture finale ----------
+test('le ménage garde une ancienne aventure abandonnée qui a des photos, même sans indicateur « interrompue »', async () => {
+  const { pruneAdventures } = await import('../js/store.js');
+  const s = { currentId: null, adventures: [adv('legacy-photos', 'abandoned', { createdAt: ago(90), steps: [{ id: 'fc-forme', photoIds: ['p-1a2b'] }, { id: 'final', kind: 'final' }] })] };
+  assert.equal(pruneAdventures(s, NOW), 0);
+});
+
+test('les anciennes aventures abandonnées avec photos sont rangées dans l’album', () => {
+  const s = familyState();
+  s.adventures.push({ id: 'old1', status: 'abandoned', createdAt: '2026-09-01T00:00:00.000Z', steps: [{ id: 'fc-forme', photoIds: ['p-9z9z'] }, { id: 'final', kind: 'final' }] });
+  const n = normalizeState(s);
+  assert.equal(n.adventures.find(a => a.id === 'old1').interrupted, true);
+});

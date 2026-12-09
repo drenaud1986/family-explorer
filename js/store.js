@@ -15,6 +15,8 @@ const defaults = () => ({
 // Remet d'aplomb un état chargé ou importé : champs manquants, entrées abîmées, valeurs qui iront dans l'affichage
 const ID = /^[\w-]{1,40}$/;
 const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+// Une aventure a-t-elle des photos ? (missions ou mission bonus)
+export const hasPhotos = a => (a.steps || []).some(s => s?.photoIds?.length) || !!a.bonus?.photoIds?.length;
 export function normalizeState(raw) {
   const s = Object.assign(defaults(), plain(raw) ? raw : {});
   if (!plain(s.family)) s.family = { name: '', members: [] };
@@ -31,6 +33,7 @@ export function normalizeState(raw) {
         letter: typeof st.letter === 'string' ? st.letter.replace(/[^A-Z]/gi, '').slice(0, 1) : st.letter }));
       if (x.status === 'done' && typeof x.finishedAt !== 'string') x.finishedAt = typeof x.createdAt === 'string' ? x.createdAt : new Date().toISOString();
       if (!Number.isInteger(x.pos) || x.pos < 0 || x.pos >= x.steps.length) x.pos = 0;
+      if (x.status === 'abandoned' && hasPhotos(x)) x.interrupted = true; // anciennes versions : rangées dans l'album
       return x;
     });
   for (const k of ['badges', 'history', 'settings']) if (!plain(s[k])) s[k] = defaults()[k];
@@ -58,6 +61,12 @@ export function save() {
 // Copie de secours de l'état actuel (une seule, la plus récente)
 export function keepPrevious() { try { localStorage.setItem(PREV_KEY, JSON.stringify(state)); } catch { /* stockage plein */ } }
 
+// « Tout effacer » : aucune copie de secours ne doit garder les données de la famille
+export function eraseAll() {
+  try { localStorage.removeItem(PREV_KEY); } catch { /* stockage indisponible */ }
+  replaceState({});
+}
+
 export function replaceState(next) {
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, normalizeState(next));
@@ -70,7 +79,7 @@ export function pruneAdventures(s, now = Date.now(), maxAgeDays = 30) {
   const limit = now - maxAgeDays * 864e5;
   const before = s.adventures.length;
   s.adventures = s.adventures.filter(a => {
-    if (a.status !== 'abandoned' || a.interrupted || a.id === s.currentId) return true;
+    if (a.status !== 'abandoned' || a.interrupted || hasPhotos(a) || a.id === s.currentId) return true;
     const when = Date.parse(a.abandonedAt || a.createdAt || '');
     return !(when < limit); // date inconnue : on garde
   });
