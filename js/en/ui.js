@@ -411,6 +411,21 @@ export default {
   "Repérez sur place des détails (panneaux, plaques, curiosités) et envoyez-les pour enrichir les missions.": "Spot details on site (signs, plaques, curiosities) and send them to enrich the missions.",
   "Votre prénom (facultatif, pour les Crédits)": "Your first name (optional, for the Credits)",
   "📷 Mes repérages ({})": "📷 My scouting notes ({})",
+  // Mode repérage
+  "Repérages Family Explorer": "Family Explorer scouting notes",
+  "Aucun repérage à envoyer.": "No scouting notes to send.",
+  "Envoi impossible : réessayez, ou envoyez moins de fiches à la fois.": "Couldn’t send: try again, or send fewer notes at a time.",
+  "Envoi annulé : vos repérages restent sur le téléphone.": "Sending cancelled: your notes stay on the phone.",
+  "C’est bien parti ?": "Did it go through?",
+  "Les fichiers ont été téléchargés. Joignez-les à un e-mail, puis confirmez.": "The files have been downloaded. Attach them to an email, then confirm.",
+  "Vérifiez que le message est bien parti avec ses photos.": "Check that the message went out with its photos.",
+  "Oui, c’est parti": "Yes, it went through",
+  "Non, je réessaierai": "No, I’ll try again",
+  "Vos repérages restent à envoyer.": "Your notes are still waiting to be sent.",
+  "Merci pour vos repérages !": "Thank you for your scouting notes!",
+  "Voulez-vous supprimer les fiches envoyées de ce téléphone ? Vous pouvez aussi les garder.": "Do you want to delete the sent notes from this phone? You can also keep them.",
+  "Supprimer les fiches envoyées": "Delete the sent notes",
+  "Les garder": "Keep them",
   // Barre d'onglets
   'Accueil': 'Home', 'Collection': 'Collection', 'Navigation principale': 'Main navigation',
 };

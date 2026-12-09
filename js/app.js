@@ -278,7 +278,7 @@ let scoutMod = null;
 function scoutRoute(r) {
   if (!state.settings.scout) { setTimeout(() => go('#/famille'), 0); return ''; }
   if (scoutMod) return scoutMod.renderScout(r);
-  import('./scout-screen.js').then(m => { scoutMod = m; Object.assign(actions, m.scoutActions({ go, render, toast })); render(); })
+  import('./scout-screen.js').then(m => { scoutMod = m; Object.assign(actions, m.scoutActions({ go, render, toast, openModal, closeModal })); render(); })
     .catch(err => { console.error(err); toast(t('Impossible d’ouvrir les repérages.')); });
   return `<p class="muted center">${t('Chargement…')}</p>`;
 }

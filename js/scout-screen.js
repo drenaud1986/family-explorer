@@ -1,8 +1,9 @@
 // Family Explorer — écran du mode repérage (chargé seulement à l'ouverture de #/reperages)
-import { state, save, uid, addPhotoToEntry, deletePhoto, resizeImage } from './store.js';
+import { state, save, uid, addPhotoToEntry, deletePhoto, resizeImage, getPhoto } from './store.js';
+import { APP_VERSION } from './feedback.js';
 import { PLACES } from './data.js';
 import { t } from './i18n.js';
-import { SCOUT_TYPES, suggestPlace, captureEntryPosition } from './scout.js';
+import { SCOUT_TYPES, suggestPlace, captureEntryPosition, buildReport, photoFileName, planBatches } from './scout.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sortedPlaces = () => [...PLACES].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -72,8 +73,9 @@ function renderEntry(e) {
 }
 
 // ---------- Actions ----------
-export function scoutActions({ go, render, toast }) {
+export function scoutActions({ go, render, toast, openModal, closeModal }) {
   return {
+    'scout-send': () => sendScouting({ render, toast, openModal, closeModal }),
     'scout-new': () => { editing = newEntry(); go(`#/reperages/${editing.id}`); },
     'scout-del': async d => {
       const e = findEntry(d.id); if (!e) return;
@@ -116,4 +118,63 @@ export async function onScoutPhoto(input, { render, toast }) {
     console.error(err);
     toast(/3 photos/.test(err.message) ? t('3 photos au plus par fiche.') : t('Impossible d’enregistrer la photo : le téléphone manque peut-être de place.'), 5000);
   }
+}
+
+// ---------- Envoi par le menu de partage ----------
+// Construit les fichiers (photos + reperages.txt) et les partage paquet par paquet.
+// Renvoie 'shared', 'cancelled' (menu fermé : rien n'est marqué envoyé) ou 'downloaded' (pas de partage de fichiers).
+export async function shareScouting(list, {
+  getBlob = getPhoto,
+  share = globalThis.navigator?.share?.bind(globalThis.navigator),
+  canShare = globalThis.navigator?.canShare?.bind(globalThis.navigator),
+  download = downloadFile,
+} = {}) {
+  const report = new File([buildReport(list, PLACES, { author: state.settings.scoutName || '', appVersion: APP_VERSION })], 'reperages.txt', { type: 'text/plain' });
+  const photos = [];
+  for (const e of list) for (const [i, id] of e.photoIds.entries()) {
+    const b = await getBlob(id); if (b) photos.push(new File([b], photoFileName(e, i, PLACES), { type: b.type || 'image/jpeg' }));
+  }
+  const canFiles = typeof share === 'function' && typeof canShare === 'function' && canShare({ files: [report] });
+  if (!canFiles) { for (const f of [report, ...photos]) await download(f); return 'downloaded'; }
+  const batches = planBatches(photos, 20e6 - report.size, 9); // 9 photos + le récapitulatif = 10 fichiers
+  try {
+    for (const b of batches.length ? batches : [[]]) await share({ files: [report, ...b], title: t('Repérages Family Explorer') });
+    return 'shared';
+  } catch (err) {
+    if (err?.name === 'AbortError') return 'cancelled';
+    throw err;
+  }
+}
+function downloadFile(file) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+// Parcours d'envoi : partage, puis « C'est bien parti ? », puis suppression proposée
+export async function sendScouting({ render, toast, openModal, closeModal }) {
+  const list = entries().filter(e => !e.sentAt);
+  if (!list.length) { toast(t('Aucun repérage à envoyer.')); return; }
+  let res;
+  try { res = await shareScouting(list); } catch (err) { console.error(err); toast(t('Envoi impossible : réessayez, ou envoyez moins de fiches à la fois.'), 5000); return; }
+  if (res === 'cancelled') { toast(t('Envoi annulé : vos repérages restent sur le téléphone.')); return; }
+  const m = openModal(`<h2>${t('C’est bien parti ?')}</h2>
+    <p>${res === 'downloaded' ? t('Les fichiers ont été téléchargés. Joignez-les à un e-mail, puis confirmez.') : t('Vérifiez que le message est bien parti avec ses photos.')}</p>
+    <button class="btn big block" id="sc-yes">${t('Oui, c’est parti')}</button>
+    <button class="btn ghost block" id="sc-no">${t('Non, je réessaierai')}</button>`);
+  m.querySelector('#sc-no').onclick = () => { closeModal(); toast(t('Vos repérages restent à envoyer.')); };
+  m.querySelector('#sc-yes').onclick = () => {
+    const now = new Date().toISOString();
+    for (const e of list) e.sentAt = now;
+    save(); closeModal(); render();
+    const m2 = openModal(`<h2>${t('Merci pour vos repérages !')}</h2>
+      <p>${t('Voulez-vous supprimer les fiches envoyées de ce téléphone ? Vous pouvez aussi les garder.')}</p>
+      <button class="btn block" id="sc-del">${t('Supprimer les fiches envoyées')}</button>
+      <button class="btn ghost block" id="sc-keep">${t('Les garder')}</button>`);
+    m2.querySelector('#sc-keep').onclick = closeModal;
+    m2.querySelector('#sc-del').onclick = async () => {
+      for (const e of list) for (const p of e.photoIds) await deletePhoto(p).catch(() => {});
+      const sent = new Set(list.map(e => e.id));
+      state.scouting = entries().filter(e => !sent.has(e.id)); save(); closeModal(); render();
+    };
+  };
 }
