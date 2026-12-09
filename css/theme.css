@@ -312,3 +312,16 @@ img.char { display: block; max-width: 100%; height: auto; user-select: none; -we
 .store-shots img { width: 100%; border-radius: 18px; border: 3px solid #fff; box-shadow: 0 6px 16px rgba(18, 48, 90, .22); display: block; }
 .store-shots figcaption { font-size: 12px; text-align: center; margin-top: 6px; color: var(--muted, #5b6b7d); }
 .store-list { margin: 0; padding-left: 4px; list-style: none; line-height: 1.7; }
+
+/* Mode repérage */
+.scout-card h3 { margin: 0; }
+.scout-tips p { margin: 0; }
+.scout-tips .warn { color: #9a5b00; }
+.scout-place { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; }
+.scout-item { align-items: center; gap: 12px; text-decoration: none; color: inherit; padding: 10px; }
+.scout-item > div { display: flex; flex-direction: column; gap: 2px; }
+.scout-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; background: #eef1f5; }
+.scout-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.scout-photo { position: relative; }
+.scout-photo img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; display: block; }
+.scout-photo .icon-btn { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; min-height: 32px; }

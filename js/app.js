@@ -124,14 +124,14 @@ function render() {
   if (!state.family.members.length && r.path !== 'bienvenue') { location.replace('#/bienvenue'); return; }
   clearInterval(ui.timer?.id); ui.timer = null;
   if (ui.voiceAt && ui.voiceAt !== location.hash + ':' + (currentAdv()?.pos ?? '') + ':' + !!ui.clue) { stopVoice(); ui.voiceAt = null; }
-  const screens = { installer: storeScreen, accueil: home, explorer, aventure: adventure, collection, famille: family, creer: wizard, apercu: previewScreen, album: albumDetail, bienvenue: onboarding, kit: kitScreen, credits: creditsScreen, aventures: adventuresScreen };
+  const screens = { reperages: scoutRoute, installer: storeScreen, accueil: home, explorer, aventure: adventure, collection, famille: family, creer: wizard, apercu: previewScreen, album: albumDetail, bienvenue: onboarding, kit: kitScreen, credits: creditsScreen, aventures: adventuresScreen };
   const fn = screens[r.path] || home;
   const tabbarHidden = ['bienvenue'].includes(r.path);
   document.getElementById('tabbar').hidden = tabbarHidden;
   view.classList.toggle('no-tabs', tabbarHidden);
   view.innerHTML = fn(r);
   if (ui.lastPath !== r.path + (r.arg || '')) { ui.lastPath = r.path + (r.arg || ''); view.classList.remove('anim'); void view.offsetWidth; view.classList.add('anim'); clearTimeout(ui.animT); ui.animT = setTimeout(() => view.classList.remove('anim'), 900); }
-  const tab = { creer: 'accueil', apercu: 'accueil', album: 'collection', kit: 'famille', credits: 'famille', aventures: 'aventure' }[r.path] || r.path;
+  const tab = { creer: 'accueil', apercu: 'accueil', album: 'collection', kit: 'famille', credits: 'famille', reperages: 'famille', aventures: 'aventure' }[r.path] || r.path;
   document.querySelectorAll('.tabbar a').forEach(a => {
     a.toggleAttribute('aria-current', a.dataset.tab === tab); if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
     a.classList.toggle('live', a.dataset.tab === 'aventure' && !!currentAdv());
@@ -272,6 +272,17 @@ function seedDemo() {
   for (const a of state.adventures) for (const st of a.steps) { const fct = factOf(st); if (fct && st.done) { state.facts ||= {}; state.facts[st.id] = { text: fct, placeId: a.placeId, at: new Date().toISOString() }; } }
   state.seen = null; ensureSeen(); save();
 }
+
+// ---------- Mode repérage (module chargé seulement à l'usage) ----------
+let scoutMod = null;
+function scoutRoute(r) {
+  if (!state.settings.scout) { setTimeout(() => go('#/famille'), 0); return ''; }
+  if (scoutMod) return scoutMod.renderScout(r);
+  import('./scout-screen.js').then(m => { scoutMod = m; Object.assign(actions, m.scoutActions({ go, render, toast })); render(); })
+    .catch(err => { console.error(err); toast(t('Impossible d’ouvrir les repérages.')); });
+  return `<p class="muted center">${t('Chargement…')}</p>`;
+}
+after.reperages = () => hydratePhotos();
 
 // ---------- Langue ----------
 function langButtons() {
@@ -1141,6 +1152,13 @@ function family() {
     <a class="btn ghost block" href="#/kit">${icon('palette', 'ico-btn')} Bibliothèque visuelle</a>
     <a class="btn ghost block" href="#/credits">${icon('scroll', 'ico-btn')} Crédits photos, sons et licences</a>
   </div>
+  <div class="card stack scout-card">
+    <div class="row" style="align-items:center;justify-content:space-between"><h3>🔎 Repérages de terrain</h3>
+      <button class="btn ${state.settings.scout ? 'ghost' : 'sea'}" style="min-height:44px" data-act="scout-toggle">${state.settings.scout ? 'Désactiver' : 'Je participe'}</button></div>
+    <p class="small muted">Repérez sur place des détails (panneaux, plaques, curiosités) et envoyez-les pour enrichir les missions.</p>
+    ${state.settings.scout ? `<div class="field"><label for="scout-name">Votre prénom (facultatif, pour les Crédits)</label><input id="scout-name" class="input" maxlength="40" value="${esc(state.settings.scoutName || '')}" data-bind="scout-name" autocomplete="given-name"></div>
+    <a class="btn block" href="#/reperages">📷 Mes repérages (${(state.scouting || []).length})</a>` : ''}
+  </div>
   <div class="card stack feedback-card">
     <h3>💬 Votre avis compte</h3>
     <p class="small muted">Un bug, une idée d'amélioration, une question ou un savoir à ajouter sur un lieu ? Écrivez au créateur de l'application.</p>
@@ -1349,6 +1367,7 @@ const actions = {
   'voice-auto': () => { state.settings.autoRead = !state.settings.autoRead; save(); render(); },
   'sound-test': d => { const was = soundEnabled(); setSoundEnabled(true); play(d.k); setSoundEnabled(was); },
   'ready-filter': d => { ui.readyFilter = d.id; render(); },
+  'scout-toggle': () => { state.settings.scout = !state.settings.scout; save(); render(); },
   'place-filter': d => { ui.placeFilter = d.id; render(); },
   event: d => {
     const ev = eventById(d.id); if (!ev) return;
@@ -1446,8 +1465,13 @@ document.addEventListener('click', e => {
   if (fn) { e.preventDefault(); fn(el.dataset, el); }
 });
 
+// Mode repérage : chaque saisie est enregistrée aussitôt
+document.addEventListener('input', e => { if (e.target.matches?.('[data-scout-field]') && scoutMod) scoutMod.onScoutField(e.target); });
 document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.matches('[data-scout-field]') && scoutMod) scoutMod.onScoutField(t);
+  if (t.matches('[data-scout-photo]') && scoutMod) { await scoutMod.onScoutPhoto(t, { render, toast }); return; }
+  if (t.matches('[data-bind="scout-name"]')) { state.settings.scoutName = t.value.trim().slice(0, 40); save(); }
   if (t.matches('[data-bind="family-name"]')) { state.family.name = t.value.trim(); save(); toast('✅ Enregistré'); }
   if (t.matches('[data-photo-input]') && t.files?.[0]) {
     const a = currentAdv(); if (!a) return;

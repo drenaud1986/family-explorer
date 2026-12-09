@@ -79,3 +79,20 @@ export function mergeScouting(current, incoming) {
   const ids = new Set(inc.map(e => e.id));
   return [...inc, ...(Array.isArray(current) ? current : []).filter(e => !ids.has(e.id))];
 }
+
+// Position au moment de la photo : jamais d'erreur, null si refusée, absente ou trop lente (forêt, musée)
+export function captureEntryPosition(geo = globalThis.navigator?.geolocation, timeoutMs = 10000) {
+  return new Promise(res => {
+    if (!geo?.getCurrentPosition) return res(null);
+    let done = false;
+    const finish = v => { if (!done) { done = true; clearTimeout(timer); res(v); } };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    try {
+      geo.getCurrentPosition(
+        p => finish({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), accuracy: Math.round(p.coords.accuracy * 10) / 10 }),
+        () => finish(null),
+        { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30000 },
+      );
+    } catch { finish(null); }
+  });
+}

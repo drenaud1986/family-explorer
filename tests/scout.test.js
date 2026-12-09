@@ -55,3 +55,20 @@ test('la fusion garde les fiches du téléphone absentes de la sauvegarde', () =
   assert.deepEqual(merged.map(e => e.id).sort(), ['a', 'b']);
   assert.equal(merged.find(e => e.id === 'a').note, 'sauvegarde');
 });
+
+// ---------- Position au moment de la photo ----------
+test('la position est notée quand le téléphone la donne', async () => {
+  const geo = { getCurrentPosition: ok => ok({ coords: { latitude: 43.58, longitude: 7.12, accuracy: 6.4 } }) };
+  assert.deepEqual(await scout.captureEntryPosition(geo), { lat: 43.58, lng: 7.12, accuracy: 6.4 });
+});
+
+test('position refusée : la fiche continue sans position, sans erreur', async () => {
+  const geo = { getCurrentPosition: (ok, ko) => ko({ code: 1 }) };
+  assert.equal(await scout.captureEntryPosition(geo), null);
+  assert.equal(await scout.captureEntryPosition(undefined), null);
+});
+
+test('pas de réponse du GPS (forêt, musée) : on n’attend pas indéfiniment', async () => {
+  const geo = { getCurrentPosition: () => {} };
+  assert.equal(await scout.captureEntryPosition(geo, 50), null);
+});
