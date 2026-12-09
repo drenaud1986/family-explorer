@@ -105,3 +105,33 @@ test('un fichier qui n’est pas une sauvegarde est refusé', async () => {
     await assert.rejects(readBackup({ text: async () => content }), /pas une sauvegarde/);
   }
 });
+
+// ---------- Ménage des vieilles aventures abandonnées ----------
+const DAY = 864e5, NOW = Date.parse('2026-12-09T12:00:00Z');
+const ago = days => new Date(NOW - days * DAY).toISOString();
+const adv = (id, status, extra = {}) => ({ id, status, steps: [{ id: 'final', kind: 'final' }], memberIds: [], ...extra });
+
+test('le ménage retire les vieilles aventures abandonnées sans photos', async () => {
+  const { pruneAdventures } = await import('../js/store.js');
+  const s = { adventures: [adv('old', 'abandoned', { abandonedAt: ago(40) })], currentId: null };
+  assert.equal(pruneAdventures(s, NOW), 1);
+  assert.deepEqual(s.adventures, []);
+});
+
+test('le ménage garde les aventures récentes, terminées, en cours et celles qui ont des photos', async () => {
+  const { pruneAdventures } = await import('../js/store.js');
+  const s = { currentId: 'cur', adventures: [
+    adv('recent', 'abandoned', { abandonedAt: ago(5) }),
+    adv('done', 'done', { finishedAt: ago(400), createdAt: ago(400) }),
+    adv('cur', 'active', { createdAt: ago(90) }),
+    adv('photos', 'abandoned', { abandonedAt: ago(90), interrupted: true }),
+  ] };
+  assert.equal(pruneAdventures(s, NOW), 0);
+  assert.deepEqual(s.adventures.map(a => a.id), ['recent', 'done', 'cur', 'photos']);
+});
+
+test('le ménage utilise la date de création quand l’abandon n’est pas daté (anciennes sauvegardes)', async () => {
+  const { pruneAdventures } = await import('../js/store.js');
+  const s = { adventures: [adv('legacy', 'abandoned', { createdAt: ago(60) })], currentId: null };
+  assert.equal(pruneAdventures(s, NOW), 1);
+});

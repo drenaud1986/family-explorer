@@ -1,5 +1,5 @@
 // Service worker : application disponible hors connexion
-const VERSION = 'fe-v11';
+const VERSION = 'fe-v12';
 // Photos des lieux et des indices : cache à part, gardé d’une version à l’autre
 const PHOTO_CACHE = 'photos-v1';
 // Sons : cache à part, gardé d’une version à l’autre

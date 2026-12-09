@@ -1,7 +1,7 @@
 // Family Explorer — application (routeur, écrans, déroulé des aventures)
 import { PLACES, TYPES, ROLES, COLLECTIONS, ALL_BADGES, LEVELS, AVATARS, WEATHER, KIND_LABEL } from './data.js';
 import { generate, suggest, nearestPlace, warningsFor, levelFor, computeLevels, rng } from './generator.js';
-import { state, save, uid, putPhoto, deletePhoto, photoURL, resizeImage, requestPersistence, exportBackup, readBackup, applyBackup, keepPrevious, replaceState } from './store.js';
+import { state, save, uid, putPhoto, deletePhoto, photoURL, resizeImage, requestPersistence, exportBackup, readBackup, applyBackup, keepPrevious, replaceState, pruneAdventures } from './store.js';
 import { renderSouvenir } from './souvenir.js';
 import { chest, icon, mascot, medal, guideArt, guideWho, character, CHARACTER_GALLERY, probeNewPoses, treasureMap, MAP_ZONES, PLACE_ICON, TYPE_ICON, KIND_ICON, ROLE_HAT, ICON_NAMES, MOODS, HAT_NAMES, COLLECTION_COLOR } from './art.js';
 import { PHOTOS, placePhoto, stepPhoto, photoURLs, stepDetail, DEFAULT_HINTS } from './photos.js';
@@ -1501,6 +1501,7 @@ window.addEventListener('load', () => initUpdater({ canUpdate: () => !currentAdv
 }
 setSoundEnabled(state.settings.sound !== false);
 ensureSeen();
+if (pruneAdventures(state)) save(); // vieilles aventures abandonnées sans photos
 await initLang();
 setVoiceLang(lang);
 watchDOM(document.body);

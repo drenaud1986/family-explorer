@@ -64,6 +64,19 @@ export function replaceState(next) {
   save();
 }
 
+// Ménage : retire les aventures abandonnées depuis plus de maxAgeDays jours qui n'ont pas de photos.
+// Ne touche jamais l'aventure en cours, une aventure terminée ou une aventure interrompue avec photos.
+export function pruneAdventures(s, now = Date.now(), maxAgeDays = 30) {
+  const limit = now - maxAgeDays * 864e5;
+  const before = s.adventures.length;
+  s.adventures = s.adventures.filter(a => {
+    if (a.status !== 'abandoned' || a.interrupted || a.id === s.currentId) return true;
+    const when = Date.parse(a.abandonedAt || a.createdAt || '');
+    return !(when < limit); // date inconnue : on garde
+  });
+  return before - s.adventures.length;
+}
+
 export const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
 
 // ---------- Photos (IndexedDB) ----------

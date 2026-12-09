@@ -1,7 +1,11 @@
 // Version de l'application (à garder identique à VERSION dans sw.js) et nouveautés affichées après une mise à jour
-export const VERSION = 'fe-v11';
+export const VERSION = 'fe-v12';
 
 export const WHATS_NEW = {
+  'fe-v12': {
+    fr: ['Sons et polices intégrés : moins de données mobiles et tout fonctionne sans réseau', 'Corrections de la revue de code : vos aventures et photos sont mieux protégées'],
+    en: ['Sounds and fonts built in: less mobile data and everything works offline', 'Code review fixes: your adventures and photos are better protected'],
+  },
   'fe-v11': {
     fr: ['Les mises à jour s’installent désormais toutes seules, jamais pendant une mission', 'Une page de présentation avec des captures d’écran pour installer l’application'],
     en: ['Updates now install by themselves, never during a mission', 'A presentation page with screenshots to install the app'],
