@@ -46,6 +46,7 @@ Une PWA doit être servie en **HTTPS**. Déposez le dossier tel quel sur n'impor
 | `img/photos/` | **Photos hors connexion** : copies de 720 px des photos Wikimedia (crédits inchangés), mises en cache par le service worker |
 | `js/updater.js`, `js/version.js` | **Mises à jour automatiques** (jamais pendant une mission) et nouveautés affichées après la mise à jour |
 | `img/store/` | **Captures d'écran** de la page de présentation (#/installer), prises avec la démo : `?demo` sur un navigateur sans famille |
+| `js/scout.js`, `js/scout-screen.js` | **Mode repérage** (Famille › Repérages de terrain) : fiches de terrain (1 à 3 photos, lieu, position, type, note, idée de question) envoyées par le menu de partage avec `reperages.txt`. Pour intégrer un envoi reçu : lire `reperages.txt` (une fiche par bloc séparé par ---) et les photos nommées lieu-type-date-fiche-n.jpg, puis rédiger les missions dans les fichiers de contenu. |
 | `js/sounds.js` | **Bruitages et jingles** enregistrés (13 sons, Wikimedia Commons, licences libres), lecture et réglage du son |
 | `css/theme.css` | **Thème v6** (refonte selon la maquette : ciel bleu, boutons jaunes, bulles, écran Aventures, victoire) |
 | `img/pistou/`, `img/badges/` | Illustrations fournies : Pistou (10 poses), Capitaine Barbe-Sel (6 poses), badges découpés des planches ; nouvelles émotions prévues dans `recherche/brief-illustrations.md` (déposer les fichiers dans `img/pistou/` : ils sont pris en compte automatiquement) découpés des planches |

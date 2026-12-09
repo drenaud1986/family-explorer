@@ -1,7 +1,11 @@
 // Version de l'application (à garder identique à VERSION dans sw.js) et nouveautés affichées après une mise à jour
-export const VERSION = 'fe-v12';
+export const VERSION = 'fe-v13';
 
 export const WHATS_NEW = {
+  'fe-v13': {
+    fr: ['Nouveau : le mode repérage (Famille › Repérages de terrain), pour proposer des détails de terrain à transformer en missions'],
+    en: ['New: scouting mode (Family › On-site scouting), to suggest on-site details that will become missions'],
+  },
   'fe-v12': {
     fr: ['Sons et polices intégrés : moins de données mobiles et tout fonctionne sans réseau', 'Corrections de la revue de code : vos aventures et photos sont mieux protégées'],
     en: ['Sounds and fonts built in: less mobile data and everything works offline', 'Code review fixes: your adventures and photos are better protected'],
