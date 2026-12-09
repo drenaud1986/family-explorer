@@ -39,7 +39,7 @@ export function renderScout(r) {
     <div class="stack">${items.map(e => `
       <a class="card row scout-item" href="#/reperages/${e.id}">
         <img data-photo="${e.photoIds[0]}" alt="" class="scout-thumb">
-        <div style="flex:1"><b>${esc(typeName(e.type))}</b><span class="small muted">${esc((e.note || t('Sans note')).slice(0, 80))}</span>
+        <div style="flex:1"><b>${esc(typeName(e.type))}</b>${e.note ? `<span class="small muted" translate="no">${esc(e.note.slice(0, 80))}</span>` : `<span class="small muted">${t('Sans note')}</span>`}
           <span class="small">${e.photoIds.length} 📷 · ${Number.isFinite(e.lat) ? '📍' : t('position inconnue')} · ${e.sentAt ? '✅ ' + t('envoyée') : '🕓 ' + t('à envoyer')}</span></div>
       </a>`).join('')}</div>`).join('')
     : `<p class="muted center">${t('Aucun repérage pour l’instant.')}</p>`}`;
@@ -62,9 +62,9 @@ function renderEntry(e) {
   ${saved ? `<div class="card stack">
     <div class="field"><label for="sc-place">${t('Lieu')}</label><select id="sc-place" class="input" data-scout-field="placeId" data-id="${e.id}">${opt('', t('Autre endroit'), e.placeId || '')}${sortedPlaces().map(p => opt(p.id, p.name, e.placeId)).join('')}</select></div>
     <div class="field"><label for="sc-type">${t('Type de détail')}</label><select id="sc-type" class="input" data-scout-field="type" data-id="${e.id}">${SCOUT_TYPES.map(([k, l]) => opt(k, t(l), e.type)).join('')}</select></div>
-    <div class="field"><label for="sc-note">${t('Note')}</label><textarea id="sc-note" class="input" rows="4" maxlength="1000" data-scout-field="note" data-id="${e.id}" placeholder="${t('Ce qu’on voit, où exactement, ce qui est écrit…')}">${esc(e.note)}</textarea></div>
-    <div class="field"><label for="sc-q">${t('Idée de question (facultatif)')}</label><input id="sc-q" class="input" maxlength="300" data-scout-field="question" data-id="${e.id}" value="${esc(e.question)}"></div>
-    <div class="field"><label for="sc-a">${t('Réponse (facultatif)')}</label><input id="sc-a" class="input" maxlength="300" data-scout-field="answer" data-id="${e.id}" value="${esc(e.answer)}"></div>
+    <div class="field"><label for="sc-note">${t('Note')}</label><textarea id="sc-note" class="input" rows="4" maxlength="1000" translate="no" data-scout-field="note" data-id="${e.id}" placeholder="${t('Ce qu’on voit, où exactement, ce qui est écrit…')}">${esc(e.note)}</textarea></div>
+    <div class="field"><label for="sc-q">${t('Idée de question (facultatif)')}</label><input id="sc-q" class="input" maxlength="300" translate="no" data-scout-field="question" data-id="${e.id}" value="${esc(e.question)}"></div>
+    <div class="field"><label for="sc-a">${t('Réponse (facultatif)')}</label><input id="sc-a" class="input" maxlength="300" translate="no" data-scout-field="answer" data-id="${e.id}" value="${esc(e.answer)}"></div>
     ${e.sentAt ? `<p class="small">✅ ${t('Envoyée')} · <button class="link-btn" data-act="scout-resend" data-id="${e.id}">${t('Renvoyer')}</button></p>` : ''}
   </div>
   <a class="btn big block" href="#/reperages">✅ ${t('Terminé')}</a>
@@ -101,23 +101,24 @@ export function onScoutField(el) {
 }
 
 // Photo prise ou choisie : position notée seulement avec l'appareil photo
-export async function onScoutPhoto(input, { render, toast }) {
+export async function onScoutPhoto(input, { render, toast }, { resize = resizeImage, addPhoto = addPhotoToEntry, locate = captureEntryPosition } = {}) {
   const e = findEntry(input.dataset.id); const file = input.files?.[0]; input.value = '';
   if (!e || !file) return;
   const camera = input.dataset.scoutPhoto === 'camera';
-  const posP = camera && !Number.isFinite(e.lat) ? captureEntryPosition() : Promise.resolve(null);
+  const posP = camera && !Number.isFinite(e.lat) ? locate() : Promise.resolve(null);
   toast(t('📷 Enregistrement de la photo…'));
   try {
-    const blob = await resizeImage(file, 2000, 0.85);
-    await addPhotoToEntry(e, blob);
-    const pos = await posP;
-    if (pos) { Object.assign(e, pos); if (!e.placeId) e.placeId = suggestPlace(pos.lat, pos.lng, PLACES); }
+    const blob = await resize(file, 2000, 0.85);
+    await addPhoto(e, blob);
     if (!entries().includes(e)) { entries().push(e); if (editing === e) editing = null; }
-    save(); render();
+    save(); render(); // la fiche existe dès maintenant, même si la position tarde
   } catch (err) {
     console.error(err);
     toast(/3 photos/.test(err.message) ? t('3 photos au plus par fiche.') : t('Impossible d’enregistrer la photo : le téléphone manque peut-être de place.'), 5000);
+    return;
   }
+  const pos = await posP;
+  if (pos && !Number.isFinite(e.lat)) { Object.assign(e, pos); if (!e.placeId) e.placeId = suggestPlace(pos.lat, pos.lng, PLACES); save(); render(); }
 }
 
 // ---------- Envoi par le menu de partage ----------
@@ -128,6 +129,7 @@ export async function shareScouting(list, {
   share = globalThis.navigator?.share?.bind(globalThis.navigator),
   canShare = globalThis.navigator?.canShare?.bind(globalThis.navigator),
   download = downloadFile,
+  nextTap = async () => false, // (n° du paquet, total) → true quand le parent touche « Envoyer la suite »
 } = {}) {
   const report = new File([buildReport(list, PLACES, { author: state.settings.scoutName || '', appVersion: APP_VERSION })], 'reperages.txt', { type: 'text/plain' });
   const photos = [];
@@ -138,7 +140,11 @@ export async function shareScouting(list, {
   if (!canFiles) { for (const f of [report, ...photos]) await download(f); return 'downloaded'; }
   const batches = planBatches(photos, 20e6 - report.size, 9); // 9 photos + le récapitulatif = 10 fichiers
   try {
-    for (const b of batches.length ? batches : [[]]) await share({ files: [report, ...b], title: t('Repérages Family Explorer') });
+    const all = batches.length ? batches : [[]];
+    for (const [i, b] of all.entries()) {
+      if (i > 0 && !(await nextTap(i + 1, all.length))) return 'cancelled';
+      await share({ files: [report, ...b], title: t('Repérages Family Explorer') });
+    }
     return 'shared';
   } catch (err) {
     if (err?.name === 'AbortError') return 'cancelled';
@@ -155,7 +161,16 @@ export async function sendScouting({ render, toast, openModal, closeModal }) {
   const list = entries().filter(e => !e.sentAt);
   if (!list.length) { toast(t('Aucun repérage à envoyer.')); return; }
   let res;
-  try { res = await shareScouting(list); } catch (err) { console.error(err); toast(t('Envoi impossible : réessayez, ou envoyez moins de fiches à la fois.'), 5000); return; }
+  // Le téléphone n'ouvre le menu de partage qu'après un toucher : un bouton par paquet suivant
+  const nextTap = (i, n) => new Promise(done => {
+    const m = openModal(`<h2>${t('Paquet {} sur {}', i, n)}</h2>
+      <p>${t('Le paquet précédent est prêt. Envoyez la suite de la même façon.')}</p>
+      <button class="btn big block" id="sc-next">📤 ${t('Envoyer le paquet {}', i)}</button>
+      <button class="btn ghost block" id="sc-stop">${t('Arrêter')}</button>`);
+    m.querySelector('#sc-next').onclick = () => { closeModal(); done(true); };
+    m.querySelector('#sc-stop').onclick = () => { closeModal(); done(false); };
+  });
+  try { res = await shareScouting(list, { nextTap }); } catch (err) { console.error(err); toast(t('Envoi impossible : réessayez plus tard.'), 5000); return; }
   if (res === 'cancelled') { toast(t('Envoi annulé : vos repérages restent sur le téléphone.')); return; }
   const m = openModal(`<h2>${t('C’est bien parti ?')}</h2>
     <p>${res === 'downloaded' ? t('Les fichiers ont été téléchargés. Joignez-les à un e-mail, puis confirmez.') : t('Vérifiez que le message est bien parti avec ses photos.')}</p>

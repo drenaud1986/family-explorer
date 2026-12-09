@@ -56,7 +56,7 @@ test('l’envoi partage les photos et le récapitulatif texte en une fois', asyn
 test('un gros envoi est découpé, avec le récapitulatif dans chaque paquet', async () => {
   const calls = [];
   const many = Array.from({ length: 4 }, (_, i) => fiche('m' + i, { photoIds: ['p-a' + i, 'p-b' + i, 'p-c' + i] })); // 12 photos
-  await shareScouting(many, { getBlob, canShare: () => true, share: async d => { calls.push(d.files); } });
+  await shareScouting(many, { getBlob, canShare: () => true, share: async d => { calls.push(d.files); }, nextTap: async () => true });
   assert.equal(calls.length, 2);
   for (const files of calls) assert.ok(files.some(f => f.name === 'reperages.txt'));
 });
@@ -73,4 +73,50 @@ test('sans partage de fichiers (ordinateur), les fichiers sont téléchargés', 
   assert.equal(res, 'downloaded');
   assert.equal(got.length, 3);
   assert.ok(got.includes('reperages.txt'));
+});
+
+// ---------- Corrections de la relecture finale ----------
+// Le menu de partage exige un nouveau toucher à chaque ouverture (Web Share).
+const tapShare = calls => { let tapped = true; return { tap: () => { tapped = true; }, share: async d => { if (!tapped) throw Object.assign(new Error('no tap'), { name: 'NotAllowedError' }); tapped = false; calls.push(d.files); } }; };
+
+test('plusieurs paquets : chaque paquet attend un nouveau toucher', async () => {
+  const calls = []; const s = tapShare(calls); const asked = [];
+  const many = Array.from({ length: 4 }, (_, i) => fiche('t' + i, { photoIds: ['p-a' + i, 'p-b' + i, 'p-c' + i] }));
+  const res = await shareScouting(many, { getBlob, canShare: () => true, share: s.share, nextTap: async (i, n) => { asked.push(`${i}/${n}`); s.tap(); return true; } });
+  assert.equal(res, 'shared');
+  assert.equal(calls.length, 2);
+  assert.deepEqual(asked, ['2/2']);
+});
+
+test('le parent arrête entre deux paquets : rien n’est marqué envoyé', async () => {
+  const calls = []; const s = tapShare(calls);
+  const many = Array.from({ length: 4 }, (_, i) => fiche('u' + i, { photoIds: ['p-a' + i, 'p-b' + i, 'p-c' + i] }));
+  const res = await shareScouting(many, { getBlob, canShare: () => true, share: s.share, nextTap: async () => false });
+  assert.equal(res, 'cancelled');
+  assert.equal(calls.length, 1);
+});
+
+const { onScoutPhoto, scoutActions, renderScout } = await import('../js/scout-screen.js');
+
+test('la fiche est enregistrée dès la première photo, sans attendre la position', async () => {
+  store.state.scouting = [];
+  let id; scoutActions({ go: h => { id = h.split('/').pop(); } })['scout-new']();
+  let resolvePos, rendered = 0;
+  const input = { dataset: { id, scoutPhoto: 'camera' }, files: [{}], value: '' };
+  const done = onScoutPhoto(input, { render: () => { rendered++; }, toast: () => {} }, {
+    resize: async () => new Blob(['x']), addPhoto: async e => { e.photoIds = [...e.photoIds, 'p-z']; },
+    locate: () => new Promise(r => { resolvePos = r; }),
+  });
+  for (let i = 0; i < 20 && !rendered; i++) await new Promise(r => setTimeout(r, 5));
+  assert.equal(store.state.scouting.length, 1, 'fiche pas encore enregistrée pendant l’attente de la position');
+  assert.ok(JSON.parse(mem.get('family-explorer-v1')).scouting.some(e => e.id === id), 'fiche absente du stockage');
+  resolvePos({ lat: 43.58, lng: 7.12, accuracy: 8 }); await done;
+  assert.equal(store.state.scouting[0].lat, 43.58);
+});
+
+test('les textes saisis par le parent ne passent pas par le traducteur', () => {
+  store.state.scouting = [fiche('v', { note: 'Ce chêne a 300 ans' })];
+  const html = renderScout({ arg: 'v' });
+  for (const k of ['note', 'question', 'answer']) assert.match(html, new RegExp(`data-scout-field="${k}"[^>]*translate="no"|translate="no"[^>]*data-scout-field="${k}"`), k);
+  assert.match(renderScout({}), /translate="no"[^>]*>Ce chêne a 300 ans/);
 });

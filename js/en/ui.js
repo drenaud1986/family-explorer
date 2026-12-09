@@ -414,7 +414,9 @@ export default {
   // Mode repérage
   "Repérages Family Explorer": "Family Explorer scouting notes",
   "Aucun repérage à envoyer.": "No scouting notes to send.",
-  "Envoi impossible : réessayez, ou envoyez moins de fiches à la fois.": "Couldn’t send: try again, or send fewer notes at a time.",
+  "Envoi impossible : réessayez plus tard.": "Couldn’t send: please try again later.",
+  "Paquet {} sur {}": "Batch {} of {}", "Le paquet précédent est prêt. Envoyez la suite de la même façon.": "The previous batch is done. Send the next one the same way.",
+  "Envoyer le paquet {}": "Send batch {}", "Arrêter": "Stop",
   "Envoi annulé : vos repérages restent sur le téléphone.": "Sending cancelled: your notes stay on the phone.",
   "C’est bien parti ?": "Did it go through?",
   "Les fichiers ont été téléchargés. Joignez-les à un e-mail, puis confirmez.": "The files have been downloaded. Attach them to an email, then confirm.",
