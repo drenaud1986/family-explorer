@@ -7,6 +7,8 @@ import { chest, icon, mascot, medal, guideArt, guideWho, character, CHARACTER_GA
 import { PHOTOS, placePhoto, stepPhoto, photoURLs, stepDetail, DEFAULT_HINTS } from './photos.js';
 import { ensureSeen, recordSeen, placeProgress, masteredPlaces, placeStarsHtml, weeklyChallenge, checkWeekly, weeklyCount, weeklyBonusStars, WEEKLY_REWARD } from './replay.js';
 import { feedbackForm, bindFeedback } from './feedback.js';
+import { initUpdater, updaterTick, justUpdated } from './updater.js';
+import { VERSION, WHATS_NEW } from './version.js';
 import { practicalHtml, practicalMini, strollerOK, hasWC, hasPlay } from './practical.js';
 import { activeEvents, upcomingEvents, eventById } from './events.js';
 import { CREATOR } from './config.js';
@@ -121,7 +123,7 @@ function render() {
   if (!state.family.members.length && r.path !== 'bienvenue') { location.replace('#/bienvenue'); return; }
   clearInterval(ui.timer?.id); ui.timer = null;
   if (ui.voiceAt && ui.voiceAt !== location.hash + ':' + (currentAdv()?.pos ?? '') + ':' + !!ui.clue) { stopVoice(); ui.voiceAt = null; }
-  const screens = { accueil: home, explorer, aventure: adventure, collection, famille: family, creer: wizard, apercu: previewScreen, album: albumDetail, bienvenue: onboarding, kit: kitScreen, credits: creditsScreen, aventures: adventuresScreen };
+  const screens = { installer: storeScreen, accueil: home, explorer, aventure: adventure, collection, famille: family, creer: wizard, apercu: previewScreen, album: albumDetail, bienvenue: onboarding, kit: kitScreen, credits: creditsScreen, aventures: adventuresScreen };
   const fn = screens[r.path] || home;
   const tabbarHidden = ['bienvenue'].includes(r.path);
   document.getElementById('tabbar').hidden = tabbarHidden;
@@ -134,6 +136,7 @@ function render() {
     a.classList.toggle('live', a.dataset.tab === 'aventure' && !!currentAdv());
   });
   after[r.path]?.(r);
+  updaterTick();
 }
 const after = {};
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
@@ -196,17 +199,77 @@ function installCard() {
     <div class="row" style="align-items:center;gap:12px"><img class="install-ico" src="icons/icon-192.png" alt="" width="56" height="56">
       <div style="flex:1"><h3>📲 Installer l'application</h3><p class="small">Gratuite, sans publicité, elle fonctionne même sans réseau sur les sentiers et dans les musées.</p></div></div>
     ${installEvent ? '<button class="btn big block" data-act="install">Installer sur mon téléphone</button>' : installSteps()}
+    <a class="btn ghost block" href="#/installer">Voir la présentation</a>
   </div>`;
 }
+const STORE_SHOTS = [['1-accueil', 'L’accueil et le défi de la semaine'], ['2-mission', 'Une mission avec photo et indices'], ['3-carte', 'La carte au trésor des 44 lieux'], ['4-lieu', 'Le lieu en bref et les infos pratiques'], ['5-badges', 'Les badges à collectionner']];
 function installBanner() {
   if (isStandalone()) return '';
   let later = 0; try { later = Number(localStorage.getItem('fe-install-later') || 0); } catch { /* stockage indisponible */ }
   if (Date.now() - later < 7 * 864e5) return '';
-  return `<div class="card install-card install-banner stack">
-    <div class="row" style="align-items:center;gap:12px"><img class="install-ico" src="icons/icon-192.png" alt="" width="48" height="48">
-      <div style="flex:1"><b>Installez Family Explorer</b><p class="small">Sur l'écran d'accueil, comme une vraie application, même hors connexion.</p></div></div>
-    <div class="row"><button class="btn" data-act="${installEvent ? 'install' : 'install-help'}">📲 Installer</button><button class="btn ghost" data-act="install-later">Plus tard</button></div>
+  return `<div class="card install-card store-teaser stack">
+    <div class="row" style="align-items:center;gap:12px"><img class="install-ico" src="icons/icon-192.png" alt="" width="56" height="56">
+      <div style="flex:1"><b>Family Explorer</b><span class="small">Gratuit · Sans publicité · Hors connexion</span></div></div>
+    <a class="shot-strip" href="#/installer" aria-label="Voir la présentation de l’application">${STORE_SHOTS.slice(0, 3).map(([f]) => `<img src="img/store/${f}.jpg" alt="" loading="lazy">`).join('')}</a>
+    <div class="row"><button class="btn" data-act="${installEvent ? 'install' : 'install-help'}">📲 Installer</button><a class="btn ghost" href="#/installer">En savoir plus</a></div>
+    <button class="link-btn small" data-act="install-later">Plus tard</button>
   </div>`;
+}
+// Page de présentation façon store (avec de vraies captures d'écran de l'application)
+function storeScreen() {
+  const news = WHATS_NEW[VERSION]?.[lang] || WHATS_NEW[VERSION]?.fr || [];
+  return `
+  <div class="top"><a class="icon-btn" href="#/accueil" aria-label="Retour">←</a><h2>Présentation</h2></div>
+  <div class="store-head">
+    <img class="store-ico" src="icons/icon-512.png" alt="" width="96" height="96">
+    <div><h1>Family Explorer</h1><p>Les sorties deviennent des aventures</p><p class="small muted">Antibes · Juan-les-Pins · ${esc(CREATOR)}</p></div>
+  </div>
+  <div class="store-facts"><span><b>${PLACES.length}</b>lieux</span><span><b>${PLACES.reduce((n, p) => n + p.steps.length, 0)}</b>missions</span><span><b>Gratuit</b>sans publicité</span><span><b>FR · EN</b>langues</span></div>
+  ${isStandalone() ? '<p class="center small">✅ L’application est déjà installée sur ce téléphone.</p>' : `<button class="btn big block" data-act="${installEvent ? 'install' : 'install-help'}">📲 Installer sur mon téléphone</button>`}
+  <div class="store-shots" role="list">${STORE_SHOTS.map(([f, c]) => `<figure role="listitem"><img src="img/store/${f}.jpg" alt="${esc(c)}" loading="lazy"><figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>
+  <div class="card stack">
+    <h3>À propos</h3>
+    <p>Transformez une sortie à Antibes ou Juan-les-Pins en chasse au trésor, enquête, défi photo ou aventure imaginaire. Le jeu s’adapte à l’âge de chaque enfant.</p>
+    <ul class="store-list">
+      <li>🗺️ ${PLACES.length} lieux : vieille ville, plages, jardins, musées, parcs</li>
+      <li>🧩 Des énigmes sur l’histoire et la nature de chaque lieu</li>
+      <li>🔊 Lecture à voix haute pour les enfants qui ne lisent pas encore</li>
+      <li>🏅 Badges, défis de la semaine et carte souvenir à partager</li>
+      <li>📴 Fonctionne sans réseau, même sur les sentiers</li>
+      <li>🔒 Tout reste sur le téléphone : aucun compte, aucune donnée envoyée</li>
+    </ul>
+  </div>
+  ${news.length ? `<div class="card stack"><h3>✨ Nouveautés</h3><ul class="store-list">${news.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+  ${isStandalone() ? '' : `<div class="card stack"><h3>Comment installer ?</h3>${installSteps()}<p class="small muted">Aucun store nécessaire : l’application s’installe directement depuis le navigateur et se met à jour toute seule.</p></div>`}`;
+}
+
+// ---------- Après une mise à jour ----------
+function showWhatsNew() {
+  const news = WHATS_NEW[VERSION]?.[lang] || WHATS_NEW[VERSION]?.fr || [];
+  const m = openModal(`<div class="center stack"><div style="font-size:48px">✨</div><h2>Application mise à jour</h2>
+    <p class="small muted">Family Explorer s’est mis à jour tout seul. Vos aventures, badges et photos sont conservés.</p></div>
+    ${news.length ? `<ul class="store-list">${news.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+    <button class="btn big block" id="wn-ok">Super !</button>`);
+  m.querySelector('#wn-ok').onclick = closeModal;
+}
+
+// ---------- Démo pour les captures d'écran (uniquement avec ?demo sur un téléphone sans famille) ----------
+function seedDemo() {
+  if (!new URLSearchParams(location.search).has('demo') || state.family.members.length) return;
+  try { localStorage.setItem('fe-install-later', String(Date.now())); } catch { /* ignoré */ }
+  state.family = { name: 'Les explorateurs', members: [{ id: 'd1', name: 'Léa', age: 7, avatar: '🦊' }, { id: 'd2', name: 'Hugo', age: 10, avatar: '🐻' }] };
+  const mk = (placeId, type, seed, daysAgo, status) => {
+    const g = generate({ placeId, members: state.family.members, duration: 45, difficulty: 'auto', type, weather: 'sun', hour: 15, seed, history: [] });
+    const a = { ...g, id: 'demo-' + seed, createdAt: new Date(Date.now() - daysAgo * 864e5).toISOString(), status, pos: 0, introSeen: true };
+    if (status === 'done') { a.steps.forEach(st => { st.done = true; st.stars = 2; }); a.finishedAt = a.createdAt; a.earnedBadges = []; }
+    return a;
+  };
+  state.adventures = [mk('fort-carre', 'treasure', 11, 9, 'done'), mk('pinede', 'nature', 12, 5, 'done'), mk('picasso', 'detective', 13, 2, 'done')];
+  const cur = mk('vieil-antibes', 'detective', 21, 0, 'active'); cur.pos = 1; cur.steps[0].done = true; cur.steps[0].stars = 2;
+  state.adventures.push(cur); state.currentId = cur.id;
+  for (const id of ['e-1', 'q-fort-carre', 'q-pinede', 'q-picasso', 'n-1', 's-hiver', 'x-noel', 'h-musees']) state.badges[id] = new Date().toISOString();
+  for (const a of state.adventures) for (const st of a.steps) { const fct = factOf(st); if (fct && st.done) { state.facts ||= {}; state.facts[st.id] = { text: fct, placeId: a.placeId, at: new Date().toISOString() }; } }
+  state.seen = null; ensureSeen(); save();
 }
 
 // ---------- Langue ----------
@@ -1388,9 +1451,8 @@ window.addEventListener('appinstalled', () => { installEvent = null; toast('📲
 window.addEventListener('online', () => { refreshWeather(); render(); });
 window.addEventListener('offline', () => render());
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW', err)));
-}
+// Mises à jour automatiques : jamais pendant une mission
+window.addEventListener('load', () => initUpdater({ canUpdate: () => !currentAdv() }));
 
 {
   const TAB_ICON = { accueil: 'house', explorer: 'magnifier', aventure: 'compass', collection: 'trophy', famille: 'person' };
@@ -1401,7 +1463,9 @@ ensureSeen();
 await initLang();
 setVoiceLang(lang);
 watchDOM(document.body);
+seedDemo();
 render();
 translateDOM(document.body);
+if (justUpdated()) setTimeout(showWhatsNew, 600);
 refreshWeather();
 probeNewPoses().then(changed => { if (changed) render(); });

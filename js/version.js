@@ -1,0 +1,13 @@
+// Version de l'application (à garder identique à VERSION dans sw.js) et nouveautés affichées après une mise à jour
+export const VERSION = 'fe-v11';
+
+export const WHATS_NEW = {
+  'fe-v11': {
+    fr: ['Les mises à jour s’installent désormais toutes seules, jamais pendant une mission', 'Une page de présentation avec des captures d’écran pour installer l’application'],
+    en: ['Updates now install by themselves, never during a mission', 'A presentation page with screenshots to install the app'],
+  },
+  'fe-v10': {
+    fr: ['Les photos fonctionnent sans réseau', 'Infos pratiques par lieu : poussette, toilettes, ombre, aire de jeux', 'Aventures d’événements : Noël, Jazz à Juan, Coul’Heures d’Automne, Printanières', 'Formulaire « Donner mon avis »'],
+    en: ['Photos work without signal', 'Practical info for each place: pushchair, toilets, shade, playground', 'Event adventures: Christmas, Jazz à Juan, Coul’Heures d’Automne, Printanières', '“Give my feedback” form'],
+  },
+};

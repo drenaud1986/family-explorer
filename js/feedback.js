@@ -3,7 +3,8 @@ import { PLACES } from './data.js';
 import { t, lang } from './i18n.js';
 import { FEEDBACK_EMAIL } from './config.js';
 
-export const APP_VERSION = 'fe-v10';
+import { VERSION } from './version.js';
+export const APP_VERSION = VERSION;
 export const feedbackReady = () => /@/.test(FEEDBACK_EMAIL);
 
 const TYPES = [

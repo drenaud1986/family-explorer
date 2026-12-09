@@ -6,7 +6,7 @@ PWA mobile (HTML/CSS/JS, sans build ni dépendance) qui transforme une sortie à
 
 ## Mettre à jour le site
 
-1. Modifier les fichiers, puis incrémenter `VERSION` dans `sw.js` pour que les téléphones récupèrent la nouvelle version.
+1. Modifier les fichiers, puis incrémenter la version **aux deux endroits** : `VERSION` dans `sw.js` et dans `js/version.js` (avec la liste des nouveautés dans `WHATS_NEW`). Les téléphones téléchargent la mise à jour en arrière-plan et l’installent tout seuls quand aucune mission n’est en cours, puis affichent « Application mise à jour ».
 2. `git add -A`, `git commit -m "…"`, `git push` : GitHub Pages republie le site en une minute environ.
 
 ## Lancer en local
@@ -43,6 +43,8 @@ Une PWA doit être servie en **HTTPS**. Déposez le dossier tel quel sur n'impor
 | `js/practical.js` | **Infos pratiques** par lieu (poussette, toilettes, point d'eau, ombre, aire de jeux) et filtres ; valeurs indicatives, null = à vérifier |
 | `js/events.js` | **Aventures d'événements** datées (Jazz à Juan, Coul'Heures d'Automne, Printanières d'Estagnol, Noël), en français et en anglais |
 | `img/photos/` | **Photos hors connexion** : copies de 720 px des photos Wikimedia (crédits inchangés), mises en cache par le service worker |
+| `js/updater.js`, `js/version.js` | **Mises à jour automatiques** (jamais pendant une mission) et nouveautés affichées après la mise à jour |
+| `img/store/` | **Captures d'écran** de la page de présentation (#/installer), prises avec la démo : `?demo` sur un navigateur sans famille |
 | `js/sounds.js` | **Bruitages et jingles** enregistrés (13 sons, Wikimedia Commons, licences libres), lecture et réglage du son |
 | `css/theme.css` | **Thème v6** (refonte selon la maquette : ciel bleu, boutons jaunes, bulles, écran Aventures, victoire) |
 | `img/pistou/`, `img/badges/` | Illustrations fournies : Pistou (10 poses), Capitaine Barbe-Sel (6 poses), badges découpés des planches ; nouvelles émotions prévues dans `recherche/brief-illustrations.md` (déposer les fichiers dans `img/pistou/` : ils sont pris en compte automatiquement) découpés des planches |

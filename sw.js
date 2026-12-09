@@ -1,5 +1,5 @@
 // Service worker : application disponible hors connexion
-const VERSION = 'fe-v10';
+const VERSION = 'fe-v11';
 // Photos des lieux et des indices : cache à part, gardé d’une version à l’autre
 const PHOTO_CACHE = 'photos-v1';
 const PHOTO_FILES = ['./img/photos/albert1.jpg','./img/photos/brague.jpg','./img/photos/jazz-boulevard.jpg','./img/photos/palais-congres.jpg','./img/photos/aigrette.jpg','./img/photos/amphore.jpg','./img/photos/aqueduc.jpg','./img/photos/archeo-entree.jpg','./img/photos/archeo.jpg','./img/photos/bastion-jaume.jpg','./img/photos/bernardin-porte.jpg','./img/photos/bernardin.jpg','./img/photos/calvaire.jpg','./img/photos/cathedrale.jpg','./img/photos/chapelle-garoupe.jpg','./img/photos/de-gaulle.jpg','./img/photos/ecureuil.jpg','./img/photos/eilenroc-facade.jpg','./img/photos/eilenroc.jpg','./img/photos/eucalyptus.jpg','./img/photos/exflora.jpg','./img/photos/exvotos.jpg','./img/photos/fc-aerien.jpg','./img/photos/fc-mer.jpg','./img/photos/fort-face.jpg','./img/photos/gallice.jpg','./img/photos/gravette.jpg','./img/photos/grimaldi.jpg','./img/photos/heron.jpg','./img/photos/ilette.jpg','./img/photos/jazz-mains.jpg','./img/photos/juan.jpg','./img/photos/liege.jpg','./img/photos/marche-etals.jpg','./img/photos/marche.jpg','./img/photos/martyrs.jpg','./img/photos/monet-juan.jpg','./img/photos/monet-salis.jpg','./img/photos/nomade.jpg','./img/photos/olivier.jpg','./img/photos/ondes.jpg','./img/photos/pelote.jpg','./img/photos/peynet-facade.jpg','./img/photos/peynet.jpg','./img/photos/phare-jour.jpg','./img/photos/phare.jpg','./img/photos/picasso.jpg','./img/photos/pinede-1927.jpg','./img/photos/pinede.jpg','./img/photos/place-nationale.jpg','./img/photos/pomme-pin.jpg','./img/photos/ponteil.jpg','./img/photos/port-fort.jpg','./img/photos/port.jpg','./img/photos/porte-marine.jpg','./img/photos/posidonie.jpg','./img/photos/remparts-mer.jpg','./img/photos/remparts.jpg','./img/photos/romarin.jpg','./img/photos/saint-jean.jpg','./img/photos/salis.jpg','./img/photos/street-art.jpg','./img/photos/thuret-jardin.jpg','./img/photos/thuret.jpg','./img/photos/tirepoil.jpg','./img/photos/va-arches.jpg','./img/photos/va-ruelle.jpg','./img/photos/vaugrenier-chateau.jpg','./img/photos/vaugrenier.jpg'];
@@ -10,7 +10,7 @@ const MAX_TILES = 600;
 
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './css/theme.css',
-  './js/app.js', './js/data.js', './js/data-extra.js', './js/generator.js', './js/store.js', './js/souvenir.js', './js/art.js', './js/photos.js', './js/sounds.js', './js/data-antibes2.js', './js/data-antibes3.js', './js/data-antibes4.js', './js/voice.js', './js/replay.js', './js/data-antibes5.js', './js/i18n.js', './js/feedback.js', './js/config.js', './js/practical.js', './js/events.js', './js/en/ui.js', './js/en/misc.js', './js/en/photos.js', './js/en/places-1.js', './js/en/places-2.js', './js/en/places-3.js', './js/en/places-4.js', './js/en/places-5.js', './js/en/places-6.js', './js/en/places-7.js', './img/logo-fort.png',
+  './js/app.js', './js/data.js', './js/data-extra.js', './js/generator.js', './js/store.js', './js/souvenir.js', './js/art.js', './js/photos.js', './js/sounds.js', './js/data-antibes2.js', './js/data-antibes3.js', './js/data-antibes4.js', './js/voice.js', './js/replay.js', './js/data-antibes5.js', './js/i18n.js', './js/feedback.js', './js/config.js', './js/practical.js', './js/events.js', './js/version.js', './js/updater.js', './img/store/1-accueil.jpg', './img/store/2-mission.jpg', './img/store/3-carte.jpg', './img/store/4-lieu.jpg', './img/store/5-badges.jpg', './js/en/ui.js', './js/en/misc.js', './js/en/photos.js', './js/en/places-1.js', './js/en/places-2.js', './js/en/places-3.js', './js/en/places-4.js', './js/en/places-5.js', './js/en/places-6.js', './js/en/places-7.js', './img/logo-fort.png',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png',
 ];
 const EXTRA = [
@@ -23,9 +23,12 @@ self.addEventListener('install', e => {
     const c = await caches.open(SHELL);
     await c.addAll(FILES);
     try { const r = await caches.open(RUNTIME); await r.addAll(EXTRA); } catch { /* hors ligne à l'installation */ }
-    await self.skipWaiting();
+    // Première installation : active tout de suite. Mise à jour : attend le feu vert de la page (aucune mission en cours).
+    if (!self.registration.active) await self.skipWaiting();
   })());
 });
+
+self.addEventListener('message', e => { if (e.data?.type === 'SKIP_WAITING') self.skipWaiting(); });
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
