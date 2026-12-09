@@ -1,5 +1,5 @@
 // Family Explorer — bruitages et jingles enregistrés (Wikimedia Commons, licences libres).
-// Les sons sont lus depuis Wikimedia (version MP3), puis gardés en cache pour le hors-connexion.
+// Copies MP3 dans sounds/ (hors connexion, sans requête vers Wikimedia) ; « remote » garde l’adresse d’origine.
 // Chaque son garde son auteur et sa licence, affichés dans Famille › Crédits.
 
 export const SOUNDS = {
@@ -121,6 +121,9 @@ export const SOUNDS = {
     "page": "https://commons.wikimedia.org/wiki/File:Airplane_Chime_Sound_Effect.ogg"
   }
 };
+
+// Sons servis depuis l’application
+for (const [k, snd] of Object.entries(SOUNDS)) { snd.remote = snd.src; snd.src = `sounds/${k}.mp3`; }
 
 const cache = {};
 let enabled = true;

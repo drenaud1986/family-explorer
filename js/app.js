@@ -14,7 +14,7 @@ import { activeEvents, upcomingEvents, eventById } from './events.js';
 import { CREATOR } from './config.js';
 import { initLang, translateDOM, watchDOM, t, lang, setLang, locale } from './i18n.js';
 import { voiceSupported, setVoiceLang, speak, stop as stopVoice, speaking, onVoiceChange } from './voice.js';
-import { SOUNDS, play, setSoundEnabled, soundEnabled, preloadSounds, soundURLs } from './sounds.js';
+import { SOUNDS, play, setSoundEnabled, soundEnabled, preloadSounds } from './sounds.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
@@ -686,7 +686,7 @@ function startAdventure() {
   if (cur) abandonAdv(cur);
   const a = { ...preview, id: uid(), createdAt: new Date().toISOString(), status: 'active', pos: 0, introSeen: false };
   state.adventures.push(a); state.currentId = a.id; save();
-  prefetchPhotos([...photoURLs(a.placeId, a.steps.map(s => s.id)), ...soundURLs()]); // disponibles hors connexion pendant l'aventure
+  prefetchPhotos(photoURLs(a.placeId, a.steps.map(s => s.id))); // les sons sont déjà dans l'application
   play('page');
   const pl = placeById(a.placeId); const m = new Date().getMonth();
   if (pl?.tags.includes('mer')) play('gull', { volume: 0.35, delay: 500 });

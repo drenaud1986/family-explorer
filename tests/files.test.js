@@ -67,3 +67,25 @@ test('les captures d’écran de la page de présentation existent', () => {
   assert.ok(shots.length >= 3, 'liste des captures introuvable');
   assert.deepEqual(shots.filter(s => !existsSync(`${root}/img/store/${s}.jpg`)), []);
 });
+
+// ---------- Sons servis par l'application ----------
+test('chaque son est un fichier de l’application, présent et listé pour le hors-connexion', async () => {
+  const { SOUNDS } = await import('../js/sounds.js');
+  const sw = read('sw.js'), bad = [];
+  for (const [k, s] of Object.entries(SOUNDS)) {
+    if (s.src !== `sounds/${k}.mp3`) bad.push(`${k} : src = ${s.src}`);
+    else if (!existsSync(`${root}/sounds/${k}.mp3`)) bad.push(`${k} : fichier absent`);
+    if (!sw.includes(`'./sounds/${k}.mp3'`)) bad.push(`${k} : absent de sw.js`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('chaque son garde son auteur, sa licence et sa page source', async () => {
+  const { SOUNDS } = await import('../js/sounds.js');
+  const bad = Object.entries(SOUNDS).filter(([, s]) => !s.author || !s.license || !s.page?.startsWith('https://commons.wikimedia.org/wiki/File:')).map(([k]) => k);
+  assert.deepEqual(bad, []);
+});
+
+test('le service worker vide l’ancien cache des sons et polices externes', () => {
+  assert.match(read('sw.js'), /activate[\s\S]*runtime[\s\S]*upload\.wikimedia\.org/i);
+});

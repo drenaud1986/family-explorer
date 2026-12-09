@@ -2,6 +2,9 @@
 const VERSION = 'fe-v11';
 // Photos des lieux et des indices : cache à part, gardé d’une version à l’autre
 const PHOTO_CACHE = 'photos-v1';
+// Sons : cache à part, gardé d’une version à l’autre
+const MEDIA_CACHE = 'media-v1';
+const MEDIA_FILES = ['./sounds/applause.mp3', './sounds/badge.mp3', './sounds/bell.mp3', './sounds/chime.mp3', './sounds/cicada.mp3', './sounds/coins.mp3', './sounds/gull.mp3', './sounds/magic.mp3', './sounds/page.mp3', './sounds/shutter.mp3', './sounds/success.mp3', './sounds/waves.mp3', './sounds/wrong.mp3'];
 const PHOTO_FILES = ['./img/photos/albert1.jpg','./img/photos/brague.jpg','./img/photos/jazz-boulevard.jpg','./img/photos/palais-congres.jpg','./img/photos/aigrette.jpg','./img/photos/amphore.jpg','./img/photos/aqueduc.jpg','./img/photos/archeo-entree.jpg','./img/photos/archeo.jpg','./img/photos/bastion-jaume.jpg','./img/photos/bernardin-porte.jpg','./img/photos/bernardin.jpg','./img/photos/calvaire.jpg','./img/photos/cathedrale.jpg','./img/photos/chapelle-garoupe.jpg','./img/photos/de-gaulle.jpg','./img/photos/ecureuil.jpg','./img/photos/eilenroc-facade.jpg','./img/photos/eilenroc.jpg','./img/photos/eucalyptus.jpg','./img/photos/exflora.jpg','./img/photos/exvotos.jpg','./img/photos/fc-aerien.jpg','./img/photos/fc-mer.jpg','./img/photos/fort-face.jpg','./img/photos/gallice.jpg','./img/photos/gravette.jpg','./img/photos/grimaldi.jpg','./img/photos/heron.jpg','./img/photos/ilette.jpg','./img/photos/jazz-mains.jpg','./img/photos/juan.jpg','./img/photos/liege.jpg','./img/photos/marche-etals.jpg','./img/photos/marche.jpg','./img/photos/martyrs.jpg','./img/photos/monet-juan.jpg','./img/photos/monet-salis.jpg','./img/photos/nomade.jpg','./img/photos/olivier.jpg','./img/photos/ondes.jpg','./img/photos/pelote.jpg','./img/photos/peynet-facade.jpg','./img/photos/peynet.jpg','./img/photos/phare-jour.jpg','./img/photos/phare.jpg','./img/photos/picasso.jpg','./img/photos/pinede-1927.jpg','./img/photos/pinede.jpg','./img/photos/place-nationale.jpg','./img/photos/pomme-pin.jpg','./img/photos/ponteil.jpg','./img/photos/port-fort.jpg','./img/photos/port.jpg','./img/photos/porte-marine.jpg','./img/photos/posidonie.jpg','./img/photos/remparts-mer.jpg','./img/photos/remparts.jpg','./img/photos/romarin.jpg','./img/photos/saint-jean.jpg','./img/photos/salis.jpg','./img/photos/street-art.jpg','./img/photos/thuret-jardin.jpg','./img/photos/thuret.jpg','./img/photos/tirepoil.jpg','./img/photos/va-arches.jpg','./img/photos/va-ruelle.jpg','./img/photos/vaugrenier-chateau.jpg','./img/photos/vaugrenier.jpg'];
 const SHELL = `shell-${VERSION}`;
 const RUNTIME = 'runtime-v1';
@@ -30,6 +33,8 @@ self.addEventListener('install', e => {
 });
 
 async function cachePhotos() {
+  const mc = await caches.open(MEDIA_CACHE);
+  for (const f of MEDIA_FILES) { try { if (!(await mc.match(f))) { const r = await fetch(f); if (r.ok) await mc.put(f, r); } } catch { /* hors ligne : on réessaiera */ } }
   const pc = await caches.open(PHOTO_CACHE);
   for (const f of PHOTO_FILES) { try { if (!(await pc.match(f))) { const r = await fetch(f); if (r.ok) await pc.put(f, r); } } catch { /* hors ligne : on réessaiera au prochain lancement */ } }
 }
@@ -41,6 +46,9 @@ self.addEventListener('message', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) if (k.startsWith('shell-') && k !== SHELL) await caches.delete(k);
+    // Anciennes copies des sons et polices externes (réponses opaques qui occupent beaucoup de place) : supprimées
+    const old = await caches.open(RUNTIME);
+    for (const q of await old.keys()) if (['upload.wikimedia.org', 'thumb.wikimedia.org', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(new URL(q.url).hostname)) await old.delete(q);
     await self.clients.claim();
   })());
 });
@@ -70,9 +78,9 @@ self.addEventListener('fetch', e => {
   }
 
   // Photos : cache d’abord (elles ne changent pas)
-  if (url.origin === location.origin && url.pathname.includes('/img/photos/')) {
+  if (url.origin === location.origin && (url.pathname.includes('/img/photos/') || url.pathname.includes('/sounds/'))) {
     e.respondWith((async () => {
-      const pc = await caches.open(PHOTO_CACHE);
+      const pc = await caches.open(url.pathname.includes('/sounds/') ? MEDIA_CACHE : PHOTO_CACHE);
       const hit = await pc.match(req, { ignoreSearch: true }); if (hit) return hit;
       try { const res = await fetch(req); if (res.ok) pc.put(req, res.clone()); return res; } catch { return new Response('', { status: 504 }); }
     })());
