@@ -4,7 +4,6 @@ export const DETAIL = {
   'va-ruelle': ['A very, very narrow street…', 'The walls are so close you could almost touch them', 'A street in Old Antibes: look for the same one around you', null],
   'va-arche': ['A big arch-shaped gate…', 'It links the old town to the harbour', 'This is the Porte Marine', 'Zoom on the arch the sailors walked through'],
   'va-poulies': ['Look up above a big gate…', 'The drawbridge was raised with chains', 'This is the Porte Marine', 'Zoom: look for the drawbridge slots above the arch'],
-  'va-cathedrale': ['A pink and ochre front…', 'Right next to the Château Grimaldi', 'The cathedral and its square tower', 'Zoom on the colourful front'],
   'fc-forme': ['', '', 'The Fort Carré seen from the sky', 'Zoom: count the points of the star!'],
   'fc-geometrie': ['Seen from above, this fort has an amazing shape…', 'Points, angles, sloping walls', 'The Fort Carré seen from the sky', 'Zoom on the fort’s angles'],
   'fc-montee': ['A fort at the very top of a hill…', 'It looks down over the harbour and the sea', 'The Fort Carré, at the end of the climb', 'Zoom on the fort’s walls'],

@@ -15,13 +15,15 @@ function tryApply() {
   if (!opts.canUpdate()) return; // une mission est en cours : on attend qu'elle soit finie
   if (document.visibilityState === 'visible' && !idle()) return; // on ne recharge pas sous les doigts de la famille
   applying = true;
-  try { localStorage.setItem(FLAG, '1'); } catch { /* stockage indisponible */ }
   waiting.postMessage({ type: 'SKIP_WAITING' });
 }
 
 function track(w) {
   if (!w) return;
-  const done = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { waiting = w; tryApply(); } };
+  const done = () => {
+    if (w.state === 'installed' && navigator.serviceWorker.controller) { waiting = w; tryApply(); }
+    if (w.state === 'redundant' && waiting === w) { waiting = null; applying = false; } // remplacée par une version plus récente
+  };
   w.addEventListener('statechange', done); done();
 }
 
@@ -30,11 +32,19 @@ export function initUpdater(options) {
   if (!('serviceWorker' in navigator)) return;
   ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
   let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (applying && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (applying && !reloaded) {
+      reloaded = true;
+      try { localStorage.setItem(FLAG, '1'); } catch { /* stockage indisponible */ } // écrit seulement quand la nouvelle version est vraiment active
+      location.reload();
+    }
+  });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
     reg = r;
     if (r.waiting) track(r.waiting);
     r.addEventListener('updatefound', () => track(r.installing));
+    // Photos des lieux : téléchargées en arrière-plan par le service worker, sans bloquer l'application
+    navigator.serviceWorker.ready.then(x => x.active?.postMessage({ type: 'CACHE_PHOTOS' })).catch(() => {});
     const check = () => { if (navigator.onLine) r.update().catch(() => {}); };
     check();
     setInterval(check, 30 * 60 * 1000); // toutes les 30 minutes

@@ -373,7 +373,6 @@ export const FACTS = {
   'pv-geant': 'Le quai des Milliardaires peut accueillir jusqu\'à 19 superyachts, de 70 à 165 m de long.',
   'pv-gravette': 'La Gravette est une plage publique et gratuite, protégée du vent et des vagues par les remparts.',
   'va-ruelle': 'Antibes s\'appelait Antipolis : elle a été fondée par des marins grecs venus de Phocée il y a plus de 2 300 ans.',
-  'va-cathedrale': 'La cathédrale et le château ont chacun une tour carrée : on les appelle les deux « tours sarrasines » d\'Antibes.',
   're-patrouille': 'On a démoli presque tous les remparts à partir de 1895. Ceux du bord de mer ont été gardés car ils soutiennent les maisons.',
   're-pierres': 'Le bastion Saint-André, au bout des remparts, a été renforcé par Vauban en 1693. Il abrite le musée d\'Archéologie.',
   'pc-visage': 'Picasso a peint au château pendant deux mois, en 1946. Il a laissé 23 tableaux et 44 dessins à la ville.',

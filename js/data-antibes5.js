@@ -67,7 +67,7 @@ export const SMALL_STEPS = {
   martyrs: [
     Q('mr-1944', HIST, 'La libération d\'Antibes', 'Les résistants ont aidé à libérer la France pendant la Seconde Guerre mondiale.', 'Antibes a été libérée quelques jours après le débarquement de Provence.',
       'Quand Antibes a-t-elle été libérée ?', ['Le 24 août 1944', 'Le 14 juillet 1789', 'Le 1er janvier 2000'],
-      'Antibes a été libérée le 24 août 1944, dix jours après le débarquement des Alliés en Provence.'),
+      'Antibes a été libérée le 24 août 1944, neuf jours après le débarquement des Alliés en Provence.'),
     { id: 'mr-dates', kind: 'observe', types: ['detective', 'treasure'], title: 'Les dates du monument',
       easy: 'Trouve le monument de la place et cherche les années gravées dessus.', hard: 'Lis les dates gravées sur le monument : combien d\'années la guerre a-t-elle duré ?',
       fact: 'Le monument est dédié à la Résistance et à ses martyrs, et porte les années 1940-1945.' },

@@ -43,7 +43,7 @@ export function feedbackForm() {
   <div class="field" data-fb="mission"><label for="fb-mission">${t('Mission')}</label>
     <select id="fb-mission" class="input"></select></div>
   <div class="field"><label for="fb-text">${t('Votre message')}</label>
-    <textarea id="fb-text" class="input" rows="5"></textarea></div>
+    <textarea id="fb-text" class="input" rows="5" maxlength="1500"></textarea></div>
   <div class="field"><label for="fb-name">${t('Votre prénom (facultatif)')}</label>
     <input id="fb-name" class="input" autocomplete="given-name" maxlength="40"></div>
   <button class="btn big block" id="fb-mail">✉️ ${t('Préparer l\'e-mail')}</button>
@@ -94,10 +94,17 @@ export function bindFeedback(modal, { toast, close }) {
     const subject = `[Family Explorer] ${typeLabel.replace(/^\S+\s/, '')}${p ? ' · ' + p.name : ''} : ${short}`;
     return { subject, body };
   };
-  $('#fb-mail').onclick = () => {
+  $('#fb-mail').onclick = async () => {
     const m = build(); if (!m) return;
-    location.href = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
-    setTimeout(() => toast(t('Votre messagerie s\'ouvre. Si rien ne se passe, utilisez « Copier le message ».'), 4500), 400);
+    const enc = x => encodeURIComponent(x.replace(/\r?\n/g, '\r\n'));
+    let url = `mailto:${FEEDBACK_EMAIL}?subject=${enc(m.subject)}&body=${enc(m.body)}`;
+    if (url.length > 1800) {
+      // message trop long pour certaines messageries : on le copie, et l'e-mail invite à le coller
+      try { await navigator.clipboard.writeText(m.body); } catch { /* copie impossible */ }
+      url = `mailto:${FEEDBACK_EMAIL}?subject=${enc(m.subject)}&body=${enc(t('(Votre message a été copié : collez-le ici.)'))}`;
+      toast(t('Message long : il a été copié. Collez-le dans l’e-mail qui s’ouvre.'), 6000);
+    } else setTimeout(() => toast(t('Votre messagerie s\'ouvre. Si rien ne se passe, utilisez « Copier le message ».'), 4500), 400);
+    location.href = url;
   };
   $('#fb-copy').onclick = async () => {
     const m = build(); if (!m) return;

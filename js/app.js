@@ -1,7 +1,7 @@
 // Family Explorer — application (routeur, écrans, déroulé des aventures)
 import { PLACES, TYPES, ROLES, COLLECTIONS, ALL_BADGES, LEVELS, AVATARS, WEATHER, KIND_LABEL } from './data.js';
 import { generate, suggest, nearestPlace, warningsFor, levelFor, computeLevels, rng } from './generator.js';
-import { state, save, uid, putPhoto, deletePhoto, photoURL, resizeImage, requestPersistence, exportBackup, importBackup, replaceState } from './store.js';
+import { state, save, uid, putPhoto, deletePhoto, photoURL, resizeImage, requestPersistence, exportBackup, readBackup, applyBackup, keepPrevious, replaceState } from './store.js';
 import { renderSouvenir } from './souvenir.js';
 import { chest, icon, mascot, medal, guideArt, guideWho, character, CHARACTER_GALLERY, probeNewPoses, treasureMap, MAP_ZONES, PLACE_ICON, TYPE_ICON, KIND_ICON, ROLE_HAT, ICON_NAMES, MOODS, HAT_NAMES, COLLECTION_COLOR } from './art.js';
 import { PHOTOS, placePhoto, stepPhoto, photoURLs, stepDetail, DEFAULT_HINTS } from './photos.js';
@@ -22,6 +22,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const placeById = id => PLACES.find(p => p.id === id);
 const memberById = id => state.family.members.find(m => m.id === id);
 const currentAdv = () => state.adventures.find(a => a.id === state.currentId && a.status === 'active') || null;
+const albumAdvs = () => state.adventures.filter(a => a.status === 'done' || (a.interrupted && a.status === 'abandoned')).sort((a, b) => (b.finishedAt || b.abandonedAt || '').localeCompare(a.finishedAt || a.abandonedAt || ''));
 const doneAdvs = () => state.adventures.filter(a => a.status === 'done').sort((a, b) => b.finishedAt.localeCompare(a.finishedAt));
 const explored = () => new Set(doneAdvs().map(a => a.placeId));
 const advStars = a => a.steps.reduce((s, x) => s + (x.stars || 0), 0) + (a.bonus?.done ? 2 : 0);
@@ -323,7 +324,7 @@ function onboarding() {
     <h2>Votre équipe</h2>
     <div class="field"><label for="ob-family">Nom de la famille (facultatif)</label>
       <input id="ob-family" class="input" placeholder="Ex. : Les Martin" value="${esc(state.family.name)}" autocomplete="off"></div>
-    <div>${onboardMembers.map(m => `<div class="member"><div class="av">${m.avatar}</div><div class="info"><b>${esc(m.name)}</b><div class="muted small">${m.age} ans</div></div><button class="icon-btn" data-act="ob-remove" data-id="${m.id}" aria-label="Retirer ${esc(m.name)}">✕</button></div>`).join('')}</div>
+    <div>${onboardMembers.map(m => `<div class="member"><div class="av">${m.avatar}</div><div class="info"><b><span translate="no">${esc(m.name)}</span></b><div class="muted small">${m.age} ans</div></div><button class="icon-btn" data-act="ob-remove" data-id="${m.id}" aria-label="Retirer ${esc(m.name)}">✕</button></div>`).join('')}</div>
     <button class="btn ghost block" data-act="member-add" data-ctx="onboard">➕ Ajouter un explorateur</button>
   </div>
   <button class="btn big block" data-act="ob-done" ${onboardMembers.length ? '' : 'disabled'}>C'est parti ! 🚀</button>
@@ -362,7 +363,7 @@ function home() {
   ${navigator.onLine ? '' : '<div class="offline-flag" style="border-radius:12px">📴 Hors connexion : les aventures fonctionnent, la carte et la météo attendront.</div>'}
   <div class="greet">
     <span class="greet-av">${members[0]?.avatar || '🦊'}</span>
-    <h2>Bonjour ${esc(members.length === 1 ? members[0].name : (state.family.name || 'les explorateurs'))} !</h2>
+    <h2>${members.length === 1 || state.family.name ? t('Bonjour {} !', `<span translate="no">${esc(members.length === 1 ? members[0].name : state.family.name)}</span>`) : t('Bonjour {} !', t('les explorateurs'))}</h2>
     <button class="chip weather" data-act="weather-pick" aria-label="Météo : ${WEATHER[wk].name}. Modifier">${WEATHER[wk].emoji} ${w?.temp != null && !w.manual ? w.temp + '°' : WEATHER[wk].name}</button>
     <a class="icon-btn gear" href="#/famille" aria-label="Réglages de la famille">⚙️</a>
   </div>
@@ -522,7 +523,7 @@ function wizard(r) {
 
   <section class="stack" id="who"><h2>2. Qui part à l'aventure ?</h2>
     <div class="member-toggle">
-      ${members.map(m => `<button class="chip" data-act="d-member" data-id="${m.id}" ${press(draft.memberIds.includes(m.id))}><span class="av">${m.avatar}</span>${esc(m.name)} · ${m.age} ans</button>`).join('')}
+      ${members.map(m => `<button class="chip" data-act="d-member" data-id="${m.id}" ${press(draft.memberIds.includes(m.id))}><span class="av">${m.avatar}</span><span translate="no">${esc(m.name)}</span> · ${m.age} ans</button>`).join('')}
       <button class="chip" data-act="member-add" data-ctx="wizard">➕</button>
     </div>
   </section>
@@ -542,7 +543,7 @@ function wizard(r) {
     <div class="chip-row">
       ${[['auto', '🎯 Selon l\'âge'], ['easy', '🐣 Facile'], ['hard', '🦅 Avancé']].map(([v, l]) => `<button class="chip" data-act="d-set" data-k="difficulty" data-v="${v}" ${press(draft.difficulty === v)}>${l}</button>`).join('')}
     </div>
-    ${draft.difficulty === 'auto' && sel.length ? `<p class="small muted">${sel.map(m => `${m.avatar} ${esc(m.name)} → ${levels.hard.includes(m) ? 'avancé' : 'facile'}`).join(' · ')}</p>` : ''}
+    ${draft.difficulty === 'auto' && sel.length ? `<p class="small muted">${sel.map(m => `${m.avatar} <span translate="no">${esc(m.name)}</span> → ${levels.hard.includes(m) ? 'avancé' : 'facile'}`).join(' · ')}</p>` : ''}
   </section>
 
   <section class="stack"><h2>6. Les conditions</h2>
@@ -673,9 +674,16 @@ function adventuresScreen() {
   <a class="btn ghost block" href="#/creer">${icon('map', 'ico-btn')} Créer mon aventure sur mesure</a>`;
 }
 
+// Arrête une aventure ; si elle a des photos, elle reste visible dans l'album
+const advPhotos = a => a.steps.flatMap(s => s.photoIds || []).concat(a.bonus?.photoIds || []);
+function abandonAdv(a) {
+  a.status = 'abandoned'; a.abandonedAt = new Date().toISOString();
+  if (advPhotos(a).length) a.interrupted = true;
+  if (state.currentId === a.id) state.currentId = null;
+}
 function startAdventure() {
   const cur = currentAdv();
-  if (cur) cur.status = 'abandoned';
+  if (cur) abandonAdv(cur);
   const a = { ...preview, id: uid(), createdAt: new Date().toISOString(), status: 'active', pos: 0, introSeen: false };
   state.adventures.push(a); state.currentId = a.id; save();
   prefetchPhotos([...photoURLs(a.placeId, a.steps.map(s => s.id)), ...soundURLs()]); // disponibles hors connexion pendant l'aventure
@@ -688,10 +696,11 @@ function startAdventure() {
 }
 
 // ---------- Écran : Aventure en cours ----------
-function nameList(ids) { return ids.map(memberById).filter(Boolean).map(m => `${m.avatar} ${esc(m.name)}`).join(', '); }
+function nameList(ids) { return ids.map(memberById).filter(Boolean).map(m => `${m.avatar} <span translate="no">${esc(m.name)}</span>`).join(', '); }
 
 function adventure() {
   const a = currentAdv();
+  if (a && !ui.clue) { let moved = false; while (a.steps[a.pos]?.done && a.steps[a.pos].kind !== 'final' && a.pos < a.steps.length - 1) { a.pos++; moved = true; } if (moved) save(); }
   if (!a) return `
     <div class="top"><h1>Aventure</h1></div>
     <div class="card empty">${character('pistou', 'sleep', 'empty-char')}<h2>Aucune aventure en cours</h2><p class="muted">Choisissez une aventure prête à jouer ou créez la vôtre !</p>
@@ -752,7 +761,7 @@ function adventure() {
     ? `<div class="level easy"><span class="who">🐣 ${nameList(easyIds)}</span>${esc(step.easy)}</div>
        <div class="level hard"><span class="who">🦅 ${nameList(hardIds)}</span>${esc(step.hard)}</div>`
     : `<div class="level ${hardIds.length ? 'hard' : 'easy'}">${esc(hardIds.length ? step.hard : step.easy)}</div>`;
-  const roles = step.roles?.length ? `<div class="roles">${step.roles.map(r => { const m = memberById(r.memberId); const R = ROLES.find(x => x.id === r.role); return m ? `<span class="pill role-pill"><span class="role-mini">${mascot({ hat: ROLE_HAT[R.id], accessory: false })}</span>${m.avatar} ${esc(m.name)} = ${R.name}</span>` : ''; }).join('')}</div>` : '';
+  const roles = step.roles?.length ? `<div class="roles">${step.roles.map(r => { const m = memberById(r.memberId); const R = ROLES.find(x => x.id === r.role); return m ? `<span class="pill role-pill"><span class="role-mini">${mascot({ hat: ROLE_HAT[R.id], accessory: false })}</span>${m.avatar} <span translate="no">${esc(m.name)}</span> = ${R.name}</span>` : ''; }).join('')}</div>` : '';
 
   return `${head}
   <div class="guide">${face(a, a.pos % 2 ? 'thinking' : 'happy')}<div class="bubble"><b>${esc(a.guide.name)}</b>${esc(a.lines[(a.pos + 1) % a.lines.length])}</div></div>
@@ -849,7 +858,7 @@ function missionVisual(a, step) {
       <div class="visual-row"><div class="visual-pistou mini">${guideArt(a, HINT_MOOD[lvl], { accessory: false })}</div>
         <div class="visual-text"><b>${label}</b><span>${esc(text)}</span></div></div>
       ${next ? `<button class="btn ghost hint-btn" data-act="hint" data-max="${max}">${icon(lvl === max - 1 && max === 3 ? 'magnifier' : 'eye', 'ico-btn')} ${next}</button>` : ''}
-      ${lvl >= 2 ? `<span class="credit">${esc(p.title)} · ${esc(p.author)} · <a href="${p.page}" target="_blank" rel="noopener">${esc(p.license)}</a>${p.note ? ' · ⚠️ ' + esc(p.note) : ''}</span>` : ''}
+      ${lvl >= 2 ? `<span class="credit">${esc(p.title)} · ${esc(p.author)} · <a href="${p.page}" target="_blank" rel="noopener">${esc(p.license)}</a></span>` : ''}
     </figcaption>
   </figure>`;
 }
@@ -979,11 +988,11 @@ function collection() {
         ${facts.map(st => known[st.id] ? `<div class="fact-line">${esc(factOf(st) || known[st.id].text)}</div>` : `<div class="fact-line locked">${icon('lock', 'ico-pill')} Secret à découvrir sur place…</div>`).join('')}</details>`;
     }).join('')}`;
   } else if (ui.collTab === 'album') {
-    const list = doneAdvs();
+    const list = albumAdvs();
     body = list.length ? `<div class="stack">${list.map(a => `
       <button class="album-item" data-act="open-album" data-id="${a.id}">
         <div class="thumb" data-thumb="${a.steps.flatMap(s => s.photoIds || [])[0] || ''}">${placeById(a.placeId)?.emoji || '🧭'}</div>
-        <div class="info"><b>${esc(a.title)}</b><span class="small muted">${esc(a.placeName)} · ${fmtDate(a.finishedAt)}</span><span class="small">⭐ ${advStars(a)} · ${(a.earnedBadges || []).map(id => ALL_BADGES.find(b => b.id === id)?.emoji).join(' ')}</span></div>
+        <div class="info"><b>${esc(a.title)}</b><span class="small muted">${esc(a.placeName)} · ${fmtDate(a.finishedAt || a.abandonedAt)}</span><span class="small">⭐ ${advStars(a)} · ${(a.earnedBadges || []).map(id => ALL_BADGES.find(b => b.id === id)?.emoji).join(' ')}</span></div>
       </button>`).join('')}</div>`
       : `<div class="card empty"><div class="em">📸</div><h3>Votre album est vide</h3><p class="muted">Les photos et souvenirs de vos aventures apparaîtront ici.</p><a class="btn block" href="#/creer">Partir à l'aventure</a></div>`;
   } else {
@@ -1019,7 +1028,7 @@ after.collection = () => hydratePhotos();
 
 // ---------- Écran : détail d'un souvenir ----------
 function albumDetail(r) {
-  const a = state.adventures.find(x => x.id === r.arg && x.status === 'done');
+  const a = state.adventures.find(x => x.id === r.arg && (x.status === 'done' || x.interrupted));
   if (!a) return `<div class="card empty"><div class="em">🤔</div><p>Souvenir introuvable.</p><a class="btn" href="#/collection">Retour</a></div>`;
   const reward = ui.rewardFor === a.id;
   const badges = (a.earnedBadges || []).map(id => ALL_BADGES.find(b => b.id === id)).filter(Boolean);
@@ -1037,9 +1046,9 @@ function albumDetail(r) {
     <div class="reward-stats"><span>${icon('star', 'ico-pill')} +${advStars(a)} étoiles</span><span>${icon('chest', 'ico-pill')} +${badges.length} badge${badges.length > 1 ? 's' : ''}</span></div>
     <p class="small">${esc(a.guide.name)} est très fier de vous !</p>
   </div>
-  ${a.weeklyWon ? `<div class="card weekly done stack"><h3>${icon('flame', 'ico-pill')} Défi de la semaine relevé !</h3><p>${esc(a.weeklyWon)} : <b>+${WEEKLY_REWARD} étoiles bonus</b></p></div>` : ''}
+  ${a.weeklyWon ? `<div class="card weekly done stack"><h3>${icon('flame', 'ico-pill')} Défi de la semaine relevé !</h3><p>${esc(t(a.weeklyWon))} : <b>+${WEEKLY_REWARD} étoiles bonus</b></p></div>` : ''}
   ${placeMasteryCard(a.placeId, a.masteredNow)}` : `
-  <div class="hero stack"><h1>${esc(a.title)}</h1><p>📍 ${esc(a.placeName)} · ${fmtDate(a.finishedAt)}</p><p>${nameList(a.memberIds)}</p></div>`}
+  <div class="hero stack"><h1>${esc(a.title)}</h1><p>📍 ${esc(a.placeName)} · ${fmtDate(a.finishedAt || a.abandonedAt)}</p><p>${nameList(a.memberIds)}</p></div>`}
 
   ${badges.length ? `<div class="card stack"><h3>${reward ? 'Nouveaux badges !' : 'Badges gagnés'}</h3>
     <div class="badge-grid">${badges.map(b => `<div class="badge pop">${medal(b.id, b.collection)}<small>${esc(b.name)}</small></div>`).join('')}</div></div>` : ''}
@@ -1095,7 +1104,7 @@ function family() {
     <div class="section-title" style="margin-bottom:6px"><h3>Les explorateurs</h3></div>
     ${state.family.members.map(m => `
     <div class="member"><div class="av">${m.avatar}</div>
-      <div class="info"><b>${esc(m.name)}</b><div class="small muted">${m.age} ans · niveau ${levelFor(m.age) === 'hard' ? 'avancé 🦅' : 'facile 🐣'}</div></div>
+      <div class="info"><b><span translate="no">${esc(m.name)}</span></b><div class="small muted">${m.age} ans · niveau ${levelFor(m.age) === 'hard' ? 'avancé 🦅' : 'facile 🐣'}</div></div>
       <button class="icon-btn" data-act="member-edit" data-id="${m.id}" aria-label="Modifier ${esc(m.name)}">✏️</button></div>`).join('')}
     <button class="btn ghost block" style="margin-top:10px" data-act="member-add" data-ctx="family">➕ Ajouter un explorateur</button>
   </div>
@@ -1159,6 +1168,7 @@ function memberForm(m, ctx) {
   });
   modal.querySelector('#m-cancel').onclick = closeModal;
   modal.querySelector('#m-del')?.addEventListener('click', () => {
+    if (!confirm(t('Retirer {} de la famille ?', m.name))) return;
     state.family.members = state.family.members.filter(x => x.id !== m.id); save(); closeModal(); render();
   });
   modal.querySelector('#m-save').onclick = () => {
@@ -1267,7 +1277,16 @@ const actions = {
     document.querySelector('.visual')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   },
   'sound-toggle': () => { state.settings.sound = !soundEnabled(); setSoundEnabled(state.settings.sound); save(); if (state.settings.sound) play('chime'); render(); },
-  start: () => startAdventure(),
+  start: () => {
+    const cur = currentAdv();
+    if (!cur) return startAdventure();
+    const m = openModal(`<h2>Une aventure est en cours</h2>
+      <p>« ${esc(cur.title)} » en est à la mission ${Math.min(cur.pos + 1, cur.steps.length)} sur ${cur.steps.length}. Si vous commencez la nouvelle, elle sera arrêtée${advPhotos(cur).length ? ' (ses photos restent dans l’album)' : ''}.</p>
+      <button class="btn big block" id="st-new">Commencer la nouvelle aventure</button>
+      <a class="btn ghost block" href="#/aventure" id="st-keep">Reprendre l’aventure en cours</a>`);
+    m.querySelector('#st-new').onclick = () => { closeModal(); startAdventure(); };
+    m.querySelector('#st-keep').onclick = closeModal;
+  },
   'intro-ok': () => { play('page', { volume: 0.6 }); currentAdv().introSeen = true; save(); render(); window.scrollTo(0, 0); },
   'clue-ok': () => { play('page', { volume: 0.5 }); const a = currentAdv(); ui.clue = null; a.pos = Math.min(a.pos + 1, a.steps.length - 1); save(); render(); window.scrollTo(0, 0); },
   complete: d => completeStep(Number(d.stars)),
@@ -1298,7 +1317,7 @@ const actions = {
   },
   'code-ok': () => {
     const a = currentAdv(); const s = a.steps[a.pos];
-    const v = $('#code-in').value.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
+    const v = $('#code-in').value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
     if (v === s.word) completeStep(3); else { play('wrong', { volume: 0.6 }); toast('Ce n\'est pas encore ça… Essayez un autre ordre !'); $('#code-in').select(); }
   },
   'code-pick': d => {
@@ -1317,7 +1336,7 @@ const actions = {
       <button class="btn ghost block" id="am-close">Fermer</button>`);
     modal.querySelector('#am-close').onclick = closeModal;
     modal.querySelector('#am-pause').onclick = () => { closeModal(); go('#/accueil'); };
-    modal.querySelector('#am-stop').onclick = () => { a.status = 'abandoned'; state.currentId = null; save(); closeModal(); go('#/accueil'); };
+    modal.querySelector('#am-stop').onclick = () => { abandonAdv(a); save(); closeModal(); go('#/accueil'); };
   },
   'coll-tab': d => { ui.collTab = d.id; if (route().path !== 'collection') go('#/collection'); else render(); },
   lang: d => { if (d.l !== lang) setLang(d.l); },
@@ -1385,7 +1404,7 @@ ${url}`); toast(t('Message copié : collez-le dans WhatsApp ou vos messages. Uti
   },
   replay: d => {
     const a = state.adventures.find(x => x.id === d.id);
-    draft = { placeId: a.around ? 'autour' : a.placeId, memberIds: a.memberIds.filter(memberById), duration: a.duration, difficulty: a.difficulty, type: a.surprise ? 'surprise' : a.type, weather: weatherKind() };
+    draft = { placeId: a.around ? 'autour' : a.placeId, memberIds: a.memberIds.filter(memberById), duration: a.duration, difficulty: a.difficulty, type: a.surprise ? 'surprise' : a.type, weather: weatherKind(), event: a.event || null };
     doGenerate();
   },
   'delete-adv': d => {
@@ -1398,7 +1417,7 @@ ${url}`); toast(t('Message copié : collez-le dans WhatsApp ou vos messages. Uti
       state.adventures = state.adventures.filter(x => x.id !== d.id); save(); closeModal(); go('#/collection');
     };
   },
-  feedback: () => { const m = openModal(feedbackForm()); bindFeedback(m, { toast, close: closeModal }); translateDOM(m.parentNode); },
+  feedback: () => { const m = openModal(feedbackForm()); bindFeedback(m, { toast, close: closeModal }); },
   'install-help': () => { const m = openModal(`<h2>📲 Installer l'application</h2>${installSteps()}<button class="btn big block" id="ih-ok">J'ai compris</button>`); m.querySelector('#ih-ok').onclick = closeModal; },
   'install-later': () => { try { localStorage.setItem('fe-install-later', String(Date.now())); } catch { /* ignoré */ } render(); },
   install: async () => { if (!installEvent) return; installEvent.prompt(); await installEvent.userChoice; installEvent = null; render(); },
@@ -1413,7 +1432,7 @@ ${url}`); toast(t('Message copié : collez-le dans WhatsApp ou vos messages. Uti
       <button class="btn danger block" id="rs-yes">Tout effacer définitivement</button><button class="btn ghost block" id="rs-no">Annuler</button>`);
     modal.querySelector('#rs-no').onclick = closeModal;
     modal.querySelector('#rs-yes').onclick = async () => {
-      indexedDB.deleteDatabase('family-explorer-photos'); replaceState({}); closeModal(); location.hash = '#/bienvenue'; location.reload();
+      keepPrevious(); indexedDB.deleteDatabase('family-explorer-photos'); replaceState({}); closeModal(); location.replace(location.pathname + '#/bienvenue');
     };
   },
 };
@@ -1441,15 +1460,36 @@ document.addEventListener('change', async e => {
     } catch (err) { console.error(err); toast('Impossible d\'enregistrer la photo.'); }
   }
   if (t.matches('[data-import]') && t.files?.[0]) {
-    try { await importBackup(t.files[0]); toast('✅ Sauvegarde importée'); render(); }
-    catch (err) { toast(err.message || 'Fichier invalide'); }
+    let backup;
+    try { backup = await readBackup(t.files[0]); } catch (err) { toast(t(err.message || 'Fichier invalide')); t.value = ''; return; }
+    t.value = '';
+    const sm = backup.summary;
+    const m = openModal(`<h2>Importer cette sauvegarde ?</h2>
+      ${sm.exportedAt ? `<p><b>${t('Sauvegarde du {}', fmtDate(sm.exportedAt))}</b></p>` : ''}
+      <p>${t('Explorateurs : {} · Aventures terminées : {} · Photos : {}', sm.members, sm.adventures, sm.photos)}</p>
+      <p class="small muted">Elle remplacera la famille, les aventures et les badges actuels de ce téléphone.</p>
+      <button class="btn big block" id="im-yes">Remplacer par la sauvegarde</button>
+      <button class="btn ghost block" id="im-no">Annuler</button>`);
+    m.querySelector('#im-no').onclick = closeModal;
+    m.querySelector('#im-yes').onclick = async () => {
+      closeModal(); toast(t('⏳ Importation…'));
+      try {
+        await applyBackup(backup);
+        draft = null; preview = null; ui.ready = null; ui.clue = null; ensureSeen();
+        toast(t('✅ Sauvegarde importée')); render();
+      } catch (err) { console.error(err); toast(t('Impossible d’importer cette sauvegarde.')); }
+    };
   }
 });
 
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if (['famille', 'accueil'].includes(route().path)) render(); });
 window.addEventListener('appinstalled', () => { installEvent = null; toast('📲 Application installée !'); render(); });
-window.addEventListener('online', () => { refreshWeather(); render(); });
-window.addEventListener('offline', () => render());
+// Le réseau va et vient sur les sentiers : on ne redessine que les écrans qui affichent l'état du réseau
+const NET_SCREENS = ['accueil', 'explorer'];
+window.addEventListener('online', () => { refreshWeather(); if (NET_SCREENS.includes(route().path)) render(); });
+window.addEventListener('offline', () => { if (NET_SCREENS.includes(route().path)) render(); });
+// Stockage plein : on prévient une fois
+addEventListener('fe-save-error', () => toast(t('⚠️ Le téléphone manque de place : vos dernières actions risquent de ne pas être gardées.'), 6000));
 
 // Mises à jour automatiques : jamais pendant une mission
 window.addEventListener('load', () => initUpdater({ canUpdate: () => !currentAdv() }));

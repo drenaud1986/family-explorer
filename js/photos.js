@@ -198,7 +198,7 @@ export const PHOTOS = {
     "title": "Claude Monet, Antibes vue de la Salis (1888)",
     "place": null,
     "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Monet_-_Antibes_Seen_from_La_Salis%2C_1888.jpg/960px-Monet_-_Antibes_Seen_from_La_Salis%2C_1888.jpg",
-    "author": "Claude Monet",
+    "author": "Claude Monet (photo : Toledo Museum of Art)",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
     "page": "https://commons.wikimedia.org/wiki/File:Monet_-_Antibes_Seen_from_La_Salis,_1888.jpg",
@@ -210,7 +210,7 @@ export const PHOTOS = {
     "caption": "La Pinède en 1927 : qu'est-ce qui a changé ?",
     "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Juan-les-Pins%2C_jardin_de_la_pin%C3%A8de_-_btv1b531726408.jpg/960px-Juan-les-Pins%2C_jardin_de_la_pin%C3%A8de_-_btv1b531726408.jpg",
     "author": "Agence Rol (Gallica, BnF)",
-    "license": "Domaine public",
+    "license": "Public domain",
     "licenseUrl": "",
     "page": "https://commons.wikimedia.org/wiki/File:Juan-les-Pins,_jardin_de_la_pin%C3%A8de_-_btv1b531726408.jpg"
   },
@@ -652,7 +652,6 @@ export const STEP_DETAIL = {
   'va-ruelle': { photo: 'va-ruelle', hints: H('Une rue très, très étroite…', 'Les murs sont si proches qu\'on pourrait presque les toucher', 'Une ruelle du Vieil Antibes : cherche la même autour de toi') },
   'va-arche': { photo: 'porte-marine', focus: [36, 68], zoom: 2.6, hints: H('Une grande porte en forme d\'arc…', 'Elle relie la vieille ville au port', 'Voici la Porte Marine', 'Zoom sur l\'arche par laquelle passaient les marins') },
   'va-poulies': { photo: 'porte-marine', focus: [30, 26], zoom: 3.2, hints: H('Lève les yeux au-dessus d\'une grande porte…', 'Le pont-levis se levait avec des chaînes', 'Voici la Porte Marine', 'Zoom : cherche les fentes du pont-levis au-dessus de l\'arche') },
-  'va-cathedrale': { photo: 'cathedrale', focus: [62, 72], zoom: 2.4, hints: H('Une façade rose et ocre…', 'Juste à côté du château Grimaldi', 'La cathédrale et sa tour carrée', 'Zoom sur la façade colorée') },
   'va-habitant': { photo: 'va-arches' },
   // Fort Carré
   'fc-forme': { photo: 'fc-aerien', focus: [45, 25], zoom: 3, hints: H('', '', 'Le Fort Carré vu du ciel', 'Zoom : compte les pointes de l\'étoile !') },

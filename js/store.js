@@ -1,5 +1,6 @@
 // Persistance : état familial dans localStorage, photos dans IndexedDB
 const KEY = 'family-explorer-v1';
+const PREV_KEY = 'family-explorer-v1-prev'; // copie de secours avant une importation ou un effacement
 
 const defaults = () => ({
   family: { name: '', members: [] },
@@ -11,23 +12,55 @@ const defaults = () => ({
   settings: { duration: 45, difficulty: 'auto' },
 });
 
+// Remet d'aplomb un état chargé ou importé : champs manquants, entrées abîmées, valeurs qui iront dans l'affichage
+const ID = /^[\w-]{1,40}$/;
+const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+export function normalizeState(raw) {
+  const s = Object.assign(defaults(), plain(raw) ? raw : {});
+  if (!plain(s.family)) s.family = { name: '', members: [] };
+  s.family.name = typeof s.family.name === 'string' ? s.family.name.slice(0, 60) : '';
+  s.family.members = (Array.isArray(s.family.members) ? s.family.members : [])
+    .filter(m => plain(m) && ID.test(String(m.id)) && typeof m.name === 'string')
+    .map(m => ({ ...m, name: m.name.slice(0, 30), age: Math.max(0, Math.min(120, Math.round(Number(m.age)) || 0)),
+      avatar: typeof m.avatar === 'string' && !/[<>"'&]/.test(m.avatar) ? m.avatar.slice(0, 8) : '🦊' }));
+  s.adventures = (Array.isArray(s.adventures) ? s.adventures : [])
+    .filter(a => plain(a) && ID.test(String(a.id)) && Array.isArray(a.steps) && a.steps.length)
+    .map(a => {
+      const x = { ...a, memberIds: Array.isArray(a.memberIds) ? a.memberIds.filter(id => ID.test(String(id))) : [] };
+      x.steps = a.steps.filter(plain).map(st => ({ ...st, photoIds: Array.isArray(st.photoIds) ? st.photoIds.filter(id => ID.test(String(id))) : [],
+        letter: typeof st.letter === 'string' ? st.letter.replace(/[^A-Z]/gi, '').slice(0, 1) : st.letter }));
+      if (x.status === 'done' && typeof x.finishedAt !== 'string') x.finishedAt = typeof x.createdAt === 'string' ? x.createdAt : new Date().toISOString();
+      if (!Number.isInteger(x.pos) || x.pos < 0 || x.pos >= x.steps.length) x.pos = 0;
+      return x;
+    });
+  for (const k of ['badges', 'history', 'settings']) if (!plain(s[k])) s[k] = defaults()[k];
+  if (s.currentId && !s.adventures.some(a => a.id === s.currentId && a.status === 'active')) s.currentId = null;
+  return s;
+}
+
 function load() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY));
-    return Object.assign(defaults(), raw || {});
-  } catch { return defaults(); }
+  try { return normalizeState(JSON.parse(localStorage.getItem(KEY))); }
+  catch { return defaults(); }
 }
 
 export const state = load();
 
+let saveFailed = false;
 export function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch (e) { console.warn('Sauvegarde impossible', e); }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; }
+  catch (e) {
+    console.warn('Sauvegarde impossible', e);
+    // prévient l'application une fois (stockage plein…)
+    if (!saveFailed) { saveFailed = true; dispatchEvent(new CustomEvent('fe-save-error')); }
+  }
 }
+
+// Copie de secours de l'état actuel (une seule, la plus récente)
+export function keepPrevious() { try { localStorage.setItem(PREV_KEY, JSON.stringify(state)); } catch { /* stockage plein */ } }
 
 export function replaceState(next) {
   for (const k of Object.keys(state)) delete state[k];
-  Object.assign(state, defaults(), next);
+  Object.assign(state, normalizeState(next));
   save();
 }
 
@@ -40,7 +73,7 @@ function db() {
     const r = indexedDB.open('family-explorer-photos', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('photos');
     r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
+    r.onerror = () => { dbp = null; rej(r.error); }; // on pourra réessayer
   });
 }
 function tx(mode, fn) {
@@ -49,9 +82,10 @@ function tx(mode, fn) {
     const req = fn(t.objectStore('photos'));
     t.oncomplete = () => res(req?.result);
     t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error || new Error('Enregistrement interrompu')); // stockage plein : la transaction est annulée
   }));
 }
-export const putPhoto = (id, blob) => tx('readwrite', s => s.put(blob, id)).then(() => id);
+export const putPhoto = (id, blob) => (blob ? tx('readwrite', s => s.put(blob, id)).then(() => id) : Promise.reject(new Error('Photo illisible')));
 export const getPhoto = id => tx('readonly', s => s.get(id));
 export const deletePhoto = id => { urls.delete(id); return tx('readwrite', s => s.delete(id)); };
 export const allPhotoKeys = () => tx('readonly', s => s.getAllKeys());
@@ -73,7 +107,7 @@ export async function resizeImage(file, max = 1280) {
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   bmp.close?.();
-  return new Promise(res => c.toBlob(res, 'image/jpeg', 0.82));
+  return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('Photo illisible'))), 'image/jpeg', 0.82));
 }
 
 export async function requestPersistence() {
@@ -91,12 +125,22 @@ export async function exportBackup() {
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
 
-export async function importBackup(file) {
-  const data = JSON.parse(await file.text());
-  if (data.app !== 'family-explorer') throw new Error('Ce fichier n\'est pas une sauvegarde Family Explorer.');
-  for (const [k, durl] of Object.entries(data.photos || {})) {
-    const blob = await (await fetch(durl)).blob();
-    await putPhoto(k, blob);
-  }
-  replaceState(data.state);
+// Lit et vérifie une sauvegarde sans rien remplacer : renvoie un résumé pour demander confirmation
+export async function readBackup(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { throw new Error('Ce fichier n\'est pas une sauvegarde Family Explorer.'); }
+  if (!plain(data) || data.app !== 'family-explorer' || !plain(data.state)) throw new Error('Ce fichier n\'est pas une sauvegarde Family Explorer.');
+  const next = normalizeState(data.state);
+  const photos = Object.entries(plain(data.photos) ? data.photos : {}).filter(([k, v]) => ID.test(k) && typeof v === 'string' && v.startsWith('data:image/'));
+  return {
+    next, photos,
+    summary: { exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : null, members: next.family.members.length,
+      adventures: next.adventures.filter(a => a.status === 'done').length, photos: photos.length },
+  };
+}
+// Remplace l'état par la sauvegarde (après confirmation), en gardant une copie de secours de l'état actuel
+export async function applyBackup({ next, photos }) {
+  for (const [k, durl] of photos) { const blob = await (await fetch(durl)).blob(); await putPhoto(k, blob); }
+  keepPrevious();
+  replaceState(next);
 }

@@ -1,0 +1,9 @@
+{
+  "name": "family-explorer",
+  "private": true,
+  "description": "Family Explorer : contrôles automatiques à lancer avant chaque publication (aucune dépendance)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

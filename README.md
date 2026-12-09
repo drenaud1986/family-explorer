@@ -6,6 +6,7 @@ PWA mobile (HTML/CSS/JS, sans build ni dépendance) qui transforme une sortie à
 
 ## Mettre à jour le site
 
+0. Lancer les contrôles automatiques : `npm test` (Node 22, aucune installation). Ils vérifient la syntaxe de chaque fichier, les fichiers du hors-connexion, la version, les photos et leurs crédits, la cohérence des 306 missions, la version anglaise complète, le générateur d’aventures, la lecture des sauvegardes et le traducteur. Ne publier que si tout est vert.
 1. Modifier les fichiers, puis incrémenter la version **aux deux endroits** : `VERSION` dans `sw.js` et dans `js/version.js` (avec la liste des nouveautés dans `WHATS_NEW`). Les téléphones téléchargent la mise à jour en arrière-plan et l’installent tout seuls quand aucune mission n’est en cours, puis affichent « Application mise à jour ».
 2. `git add -A`, `git commit -m "…"`, `git push` : GitHub Pages republie le site en une minute environ.
 

@@ -16,26 +16,28 @@ export function setLang(l) {
 // t('Texte {} avec {}', a, b) : traduction d'une phrase de code (JS), avec remplacement des {}
 export function t(fr, ...vars) {
   let s = lang === 'en' ? (UI.get(fr) ?? fr) : fr;
-  for (const v of vars) s = s.replace('{}', v);
+  for (const v of vars) s = s.replace('{}', () => String(v)); // fonction : un « $ » dans la valeur reste tel quel
   return s;
 }
 export const locale = () => (lang === 'en' ? 'en-GB' : 'fr-FR');
 
 const escRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-function compile(dict) {
+export function compile(dict) {
   for (const [fr, en] of Object.entries(dict)) {
-    if (fr.includes('{}')) PATTERNS.push([new RegExp('^' + fr.split('{}').map(escRe).join('(.*?)') + '$', 's'), en]);
+    if (fr.includes('{}')) PATTERNS.push([new RegExp('^' + fr.split('{}').map(escRe).join('(.*?)') + '$', 's'), en, fr.replace(/\{\}/g, '').length]);
     UI.set(fr, en);
   }
+  PATTERNS.sort((a, b) => b[2] - a[2]); // les motifs les plus précis d'abord ('{}-12 ans' avant '{} ans')
 }
-function translateText(raw) {
+export function translateText(raw, inner = false) {
   const trimmed = raw.trim();
   if (!trimmed || !/[a-zA-ZÀ-ÿ]/.test(trimmed)) return null;
-  let en = UI.get(trimmed);
+  // à l'intérieur d'une phrase, un mot isolé est sans doute un prénom ou un nom propre : on n'y touche pas
+  let en = inner && !/\s/.test(trimmed) ? null : UI.get(trimmed);
   if (en == null) {
     for (const [re, rep] of PATTERNS) {
       const m = trimmed.match(re);
-      if (m) { let i = 1; en = rep.replace(/\{\}/g, () => { const g = m[i++] ?? ''; return translateText(g) ?? g; }); break; }
+      if (m) { let i = 1; en = rep.replace(/\{\}/g, () => { const g = m[i++] ?? ''; return translateText(g, true) ?? g; }); break; }
     }
   }
   if (en == null) return null;
@@ -43,16 +45,29 @@ function translateText(raw) {
   return lead + en + tail;
 }
 const ATTRS = ['aria-label', 'placeholder', 'title', 'alt'];
+const doneText = new WeakSet(); // textes déjà traduits : jamais deux fois ('Explorateur' → 'Explorer' → 'Explore')
+const doneAttr = new WeakMap(); // élément -> { attribut: valeur déjà traduite }
+const skip = el => !!el?.closest?.('[translate="no"]'); // prénoms et textes saisis par la famille
+function trNode(n) {
+  if (doneText.has(n) || skip(n.parentElement) || /^(SCRIPT|STYLE)$/.test(n.parentNode?.nodeName || '')) return;
+  const tr = translateText(n.nodeValue); if (tr != null) n.nodeValue = tr;
+  doneText.add(n);
+}
 export function translateDOM(root) {
   if (lang !== 'en' || !root) return;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: n => (n.parentNode && /^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
-  });
+  if (root.nodeType === 3) { trNode(root); return; }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
-  for (const n of nodes) { const tr = translateText(n.nodeValue); if (tr != null) n.nodeValue = tr; }
+  nodes.forEach(trNode);
   const els = [...(root.querySelectorAll?.('[aria-label],[placeholder],[title],[alt]') || [])]; if (root.getAttribute) els.unshift(root);
   els.forEach(el => {
-    for (const a of ATTRS) { const v = el.getAttribute(a); if (v) { const tr = translateText(v); if (tr != null) el.setAttribute(a, tr); } }
+    if (skip(el)) return;
+    const seen = doneAttr.get(el) || {};
+    for (const a of ATTRS) {
+      const v = el.getAttribute(a);
+      if (v && seen[a] !== v) { const tr = translateText(v); if (tr != null) el.setAttribute(a, tr); seen[a] = tr ?? v; }
+    }
+    doneAttr.set(el, seen);
   });
 }
 // Traduit aussi ce qui apparaît plus tard (fenêtres, messages, cartes)
@@ -60,8 +75,7 @@ export function watchDOM(root) {
   if (lang !== 'en') return;
   new MutationObserver(muts => {
     for (const m of muts) for (const n of m.addedNodes) {
-      if (n.nodeType === 1) translateDOM(n);
-      else if (n.nodeType === 3) { const tr = translateText(n.nodeValue); if (tr != null) n.nodeValue = tr; }
+      if (n.nodeType === 1 || n.nodeType === 3) translateDOM(n);
     }
   }).observe(root, { childList: true, subtree: true });
 }
@@ -76,6 +90,14 @@ function applyStep(st, en) {
 export async function initLang() {
   document.documentElement.lang = lang;
   if (lang !== 'en') return;
+  try { await loadEnglish(); }
+  catch (err) {
+    // un fichier anglais manquant ou abîmé ne doit pas bloquer l'application : on reste en français
+    console.error('English unavailable, falling back to French', err);
+    lang = 'fr'; UI = new Map(); PATTERNS = []; document.documentElement.lang = 'fr';
+  }
+}
+async function loadEnglish() {
   const [data, photos, ui, misc, ...parts] = await Promise.all([
     import('./data.js'), import('./photos.js'), import('./en/ui.js'), import('./en/misc.js'),
     ...[1, 2, 3, 4, 5, 6, 7].map(i => import(`./en/places-${i}.js`)),
@@ -121,3 +143,4 @@ export async function initLang() {
     for (const [k, x] of Object.entries(ph.PHOTOS || {})) if (photos.PHOTOS[k]) Object.assign(photos.PHOTOS[k], x);
   }
 }
+export const loadDictionary = compile; // chargement direct d'un dictionnaire (tests)

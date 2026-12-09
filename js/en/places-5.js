@@ -74,7 +74,7 @@ export default {
       'mr-silence': { title: 'The quiet minute', easy: 'Stay still and silent for 30 seconds, as a tribute.', hard: 'Thirty seconds of silence: then everyone says one word that means courage.' },
       'mr-1944': { title: 'The liberation of Antibes', easy: 'The Resistance helped to free France during the Second World War.', hard: 'Antibes was liberated a few days after the Allied landings in Provence.',
         q: 'When was Antibes liberated?', choices: ['24 August 1944', '14 July 1789', '1 January 2000'],
-        explain: 'Antibes was liberated on 24 August 1944, ten days after the Allied landings in Provence.' },
+        explain: 'Antibes was liberated on 24 August 1944, nine days after the Allied landings in Provence.' },
       'mr-dates': { title: 'The monument’s dates', easy: 'Find the monument in the square and look for the years carved on it.', hard: 'Read the dates carved on the monument: how many years did the war last?',
         fact: 'The monument is dedicated to the Resistance and its martyrs, and bears the years 1940-1945.' },
     } },

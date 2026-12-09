@@ -21,22 +21,27 @@ const EXTRA = [
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(SHELL);
-    await c.addAll(FILES);
+    // cache: 'reload' : on prend les fichiers sur le serveur, jamais une ancienne copie du cache HTTP
+    await c.addAll(FILES.map(u => new Request(u, { cache: 'reload' })));
     try { const r = await caches.open(RUNTIME); await r.addAll(EXTRA); } catch { /* hors ligne à l'installation */ }
     // Première installation : active tout de suite. Mise à jour : attend le feu vert de la page (aucune mission en cours).
     if (!self.registration.active) await self.skipWaiting();
   })());
 });
 
-self.addEventListener('message', e => { if (e.data?.type === 'SKIP_WAITING') self.skipWaiting(); });
+async function cachePhotos() {
+  const pc = await caches.open(PHOTO_CACHE);
+  for (const f of PHOTO_FILES) { try { if (!(await pc.match(f))) { const r = await fetch(f); if (r.ok) await pc.put(f, r); } } catch { /* hors ligne : on réessaiera au prochain lancement */ } }
+}
+self.addEventListener('message', e => {
+  if (e.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  if (e.data?.type === 'CACHE_PHOTOS') e.waitUntil(cachePhotos()); // en dehors de l'activation : ne bloque pas les autres requêtes
+});
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) if (k.startsWith('shell-') && k !== SHELL) await caches.delete(k);
     await self.clients.claim();
-    // Téléchargement des photos en arrière-plan (sans bloquer l’application)
-    const pc = await caches.open(PHOTO_CACHE);
-    for (const f of PHOTO_FILES) { try { if (!(await pc.match(f))) { const r = await fetch(f); if (r.ok) await pc.put(f, r); } } catch { /* hors ligne : on réessaiera */ } }
   })());
 });
 
@@ -74,17 +79,15 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Application : réseau d'abord (délai court), sinon cache -> toujours à jour, et fonctionne hors connexion
+  // Application : cache d'abord. Tous les fichiers viennent de la même version (pas de mélange ancien / nouveau) ;
+  // une nouvelle version arrive par la mise à jour du service worker, installée quand aucune mission n'est en cours.
   if (url.origin === location.origin) {
     e.respondWith((async () => {
       const c = await caches.open(SHELL);
-      try {
-        const res = await Promise.race([fetch(req), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000))]);
-        if (res.ok) c.put(req, res.clone());
-        return res;
-      } catch {
-        return (await c.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? await c.match('./index.html') : null) || new Response('Hors connexion', { status: 503 });
-      }
+      const hit = (await c.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? await c.match('./index.html') : null);
+      if (hit) return hit;
+      try { const res = await fetch(req); if (res.ok && req.method === 'GET') c.put(req, res.clone()); return res; }
+      catch { return new Response('Hors connexion', { status: 503 }); }
     })());
     return;
   }

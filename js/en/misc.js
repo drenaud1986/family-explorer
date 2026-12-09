@@ -125,7 +125,7 @@ export const ROLES = {
   navigateur: { name: 'Navigator', job: 'chooses the way' },
   gardien: { name: 'Timekeeper', job: 'watches the time and safety' },
 };
-export const LEVELS = ['Cabin boy', 'Deckhand', 'Explorer', 'Adventurer', 'Captain', 'Legend'];
+export const LEVELS = ['Cabin boy', 'Deckhand', 'Pathfinder', 'Adventurer', 'Captain', 'Legend'];
 export const KIND = { observe: 'Observation', photo: 'Photo', quiz: 'Riddle', count: 'Counting', challenge: 'Challenge', imagine: 'Imagination', final: 'The secret code' };
 export const WEATHER = { sun: 'Sunny', cloud: 'Cloudy', rain: 'Rain', wind: 'Windy', heat: 'Hot' };
 export const WORDS = {
