@@ -362,6 +362,7 @@ export default {
   "💬 Votre avis compte": "💬 Your feedback matters",
   "(Votre message a été copié : collez-le ici.)": "(Your message has been copied: paste it here.)",
   "Message long : il a été copié. Collez-le dans l’e-mail qui s’ouvre.": "Long message: it has been copied. Paste it into the email that opens.",
+  "Polices": "Fonts", ": Baloo 2 et Nunito, licence SIL Open Font License 1.1.": ": Baloo 2 and Nunito, SIL Open Font License 1.1.",
   // Barre d'onglets
   'Accueil': 'Home', 'Collection': 'Collection', 'Navigation principale': 'Main navigation',
 };

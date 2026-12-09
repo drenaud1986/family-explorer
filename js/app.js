@@ -1224,6 +1224,7 @@ function creditsScreen() {
   <div class="card stack small">
     <p><b>Création de l'application</b> : ${esc(CREATOR)}</p>
     <p><b>Illustrations</b> : icône, Pistou, Capitaine Barbe-Sel et badges illustrés fournis par Family Explorer ; objets, pictogrammes, badges dessinés et carte au trésor : créations originales Family Explorer.</p>
+    <p><b>Polices</b> : Baloo 2 et Nunito, licence SIL Open Font License 1.1.</p>
     <p><b>Photographies et sons</b> : Wikimedia Commons, sous licences libres. Merci aux photographes et preneurs de son !</p>
   </div>
   <h2>Sons et jingles</h2>

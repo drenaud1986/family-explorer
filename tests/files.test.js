@@ -89,3 +89,25 @@ test('chaque son garde son auteur, sa licence et sa page source', async () => {
 test('le service worker vide l’ancien cache des sons et polices externes', () => {
   assert.match(read('sw.js'), /activate[\s\S]*runtime[\s\S]*upload\.wikimedia\.org/i);
 });
+
+// ---------- Polices servies par l'application ----------
+test('aucune police ni feuille de style chargée depuis Google', () => {
+  const html = read('index.html');
+  assert.ok(!html.includes('fonts.googleapis.com') && !html.includes('fonts.gstatic.com'), 'index.html appelle encore Google Fonts');
+});
+
+test('chaque police déclarée existe, est listée pour le hors-connexion et reste lisible si elle manque', () => {
+  assert.ok(existsSync(root + '/css/fonts.css'), 'css/fonts.css absent');
+  const css = read('css/fonts.css'), sw = read('sw.js');
+  const faces = css.match(/@font-face\s*\{[^}]*\}/g) || [];
+  assert.ok(faces.length >= 2, `${faces.length} polices déclarées`);
+  const bad = [];
+  for (const face of faces) {
+    const file = face.match(/url\(\.\.\/fonts\/([^)]+\.woff2)\)/)?.[1];
+    if (!file || !existsSync(`${root}/fonts/${file}`)) bad.push(`fichier manquant : ${file}`);
+    else if (!sw.includes(`'./fonts/${file}'`)) bad.push(`absent de sw.js : ${file}`);
+    if (!/font-display:\s*swap/.test(face)) bad.push(`pas de font-display: swap pour ${file}`);
+  }
+  if (!sw.includes("'./css/fonts.css'")) bad.push('css/fonts.css absent de sw.js');
+  assert.deepEqual(bad, []);
+});
