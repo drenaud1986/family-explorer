@@ -1,4 +1,5 @@
 // Persistance : état familial dans localStorage, photos dans IndexedDB
+import { normalizeScouting, mergeScouting } from './scout.js';
 const KEY = 'family-explorer-v1';
 const PREV_KEY = 'family-explorer-v1-prev'; // copie de secours avant une importation ou un effacement
 
@@ -37,6 +38,10 @@ export function normalizeState(raw) {
       return x;
     });
   for (const k of ['badges', 'history', 'settings']) if (!plain(s[k])) s[k] = defaults()[k];
+  // Mode repérage : fiches nettoyées, réglages bornés
+  s.scouting = normalizeScouting(s.scouting);
+  if ('scout' in s.settings) s.settings.scout = s.settings.scout === true;
+  if ('scoutName' in s.settings) s.settings.scoutName = typeof s.settings.scoutName === 'string' ? s.settings.scoutName.slice(0, 40) : '';
   if (s.currentId && !s.adventures.some(a => a.id === s.currentId && a.status === 'active')) s.currentId = null;
   return s;
 }
@@ -164,5 +169,16 @@ export async function readBackup(file) {
 export async function applyBackup({ next, photos }) {
   for (const [k, durl] of photos) { const blob = await (await fetch(durl)).blob(); await putPhoto(k, blob); }
   keepPrevious();
-  replaceState(next);
+  // les fiches de repérage du téléphone absentes de la sauvegarde ne sont jamais perdues
+  replaceState({ ...next, scouting: mergeScouting(state.scouting, next.scouting) });
+}
+
+// Ajoute une photo à une fiche de repérage (3 au plus) ; si l'enregistrement échoue, la fiche ne change pas
+export async function addPhotoToEntry(entry, blob, put = putPhoto) {
+  if ((entry.photoIds || []).length >= 3) throw new Error('3 photos au plus par fiche');
+  const id = 'p-' + uid();
+  await put(id, blob);
+  entry.photoIds = [...(entry.photoIds || []), id];
+  save();
+  return id;
 }
