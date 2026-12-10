@@ -120,3 +120,12 @@ test('les textes saisis par le parent ne passent pas par le traducteur', () => {
   for (const k of ['note', 'question', 'answer']) assert.match(html, new RegExp(`data-scout-field="${k}"[^>]*translate="no"|translate="no"[^>]*data-scout-field="${k}"`), k);
   assert.match(renderScout({}), /translate="no"[^>]*>Ce chêne a 300 ans/);
 });
+
+// ---------- Adresse de destination rappelée dans le message ----------
+const { FEEDBACK_EMAIL } = await import('../js/config.js');
+
+test('le message partagé rappelle l’adresse de destination', async () => {
+  let sent;
+  await shareScouting([fiche('w')], { getBlob, canShare: () => true, share: async d => { sent = d; } });
+  assert.ok(sent.text?.includes(FEEDBACK_EMAIL), 'adresse absente du message');
+});

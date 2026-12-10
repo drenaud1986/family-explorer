@@ -1,7 +1,11 @@
 // Version de l'application (à garder identique à VERSION dans sw.js) et nouveautés affichées après une mise à jour
-export const VERSION = 'fe-v13';
+export const VERSION = 'fe-v14';
 
 export const WHATS_NEW = {
+  'fe-v14': {
+    fr: ['Repérages : l’adresse de destination est copiée avant l’envoi, il suffit de la coller'],
+    en: ['Scouting: the destination address is copied before sending, just paste it'],
+  },
   'fe-v13': {
     fr: ['Nouveau : le mode repérage (Famille › Repérages de terrain), pour proposer des détails de terrain à transformer en missions'],
     en: ['New: scouting mode (Family › On-site scouting), to suggest on-site details that will become missions'],

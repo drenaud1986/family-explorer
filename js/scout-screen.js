@@ -1,6 +1,7 @@
 // Family Explorer — écran du mode repérage (chargé seulement à l'ouverture de #/reperages)
 import { state, save, uid, addPhotoToEntry, deletePhoto, resizeImage, getPhoto } from './store.js';
 import { APP_VERSION } from './feedback.js';
+import { FEEDBACK_EMAIL } from './config.js';
 import { PLACES } from './data.js';
 import { t } from './i18n.js';
 import { SCOUT_TYPES, suggestPlace, captureEntryPosition, buildReport, photoFileName, planBatches } from './scout.js';
@@ -143,7 +144,7 @@ export async function shareScouting(list, {
     const all = batches.length ? batches : [[]];
     for (const [i, b] of all.entries()) {
       if (i > 0 && !(await nextTap(i + 1, all.length))) return 'cancelled';
-      await share({ files: [report, ...b], title: t('Repérages Family Explorer') });
+      await share({ files: [report, ...b], title: t('Repérages Family Explorer'), text: t('À envoyer à : {}', FEEDBACK_EMAIL) });
     }
     return 'shared';
   } catch (err) {
@@ -170,6 +171,17 @@ export async function sendScouting({ render, toast, openModal, closeModal }) {
     m.querySelector('#sc-next').onclick = () => { closeModal(); done(true); };
     m.querySelector('#sc-stop').onclick = () => { closeModal(); done(false); };
   });
+  // Le menu de partage ne sait pas remplir le destinataire : on copie l'adresse et on l'affiche
+  const go = await new Promise(done => {
+    const m = openModal(`<h2>${t('Envoyer mes repérages')}</h2>
+      <p>${t('Dans le menu qui va s’ouvrir, choisissez votre messagerie, puis collez cette adresse dans le champ « À » :')}</p>
+      <p class="center"><b translate="no" style="user-select:all">${FEEDBACK_EMAIL}</b></p>
+      <button class="btn big block" id="sc-go">📋 ${t('Copier l’adresse et envoyer')}</button>
+      <button class="btn ghost block" id="sc-cancel">${t('Annuler')}</button>`);
+    m.querySelector('#sc-go').onclick = () => { navigator.clipboard?.writeText(FEEDBACK_EMAIL).catch(() => {}); closeModal(); done(true); };
+    m.querySelector('#sc-cancel').onclick = () => { closeModal(); done(false); };
+  });
+  if (!go) return;
   try { res = await shareScouting(list, { nextTap }); } catch (err) { console.error(err); toast(t('Envoi impossible : réessayez plus tard.'), 5000); return; }
   if (res === 'cancelled') { toast(t('Envoi annulé : vos repérages restent sur le téléphone.')); return; }
   const m = openModal(`<h2>${t('C’est bien parti ?')}</h2>
