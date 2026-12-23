@@ -1,7 +1,11 @@
 // Version de l'application (à garder identique à VERSION dans sw.js) et nouveautés affichées après une mise à jour
-export const VERSION = 'fe-v14';
+export const VERSION = 'fe-v15';
 
 export const WHATS_NEW = {
+  'fe-v15': {
+    fr: ['Des transitions plus douces entre les pages, et une plus belle fin de mission'],
+    en: ['Smoother transitions between pages, and a nicer end of mission'],
+  },
   'fe-v14': {
     fr: ['Repérages : l’adresse de destination est copiée avant l’envoi, il suffit de la coller'],
     en: ['Scouting: the destination address is copied before sending, just paste it'],
